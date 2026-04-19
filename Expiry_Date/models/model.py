@@ -1,0 +1,180 @@
+from odoo import api, fields, models
+
+
+
+class PurchaseOrderLine(models.Model):
+    _inherit = 'purchase.order.line'
+
+    expiry_date = fields.Date(
+        string="Expiry Date",
+        help="Expected expiry date of the goods on this purchase order line."
+    )
+    batch_ref = fields.Char(string="رقم الدفعة")
+    bonus_qty = fields.Float(string="Bonus Qty", default=0.0)
+    effective_qty = fields.Float(compute="_compute_effective_cost", store=True)
+    effective_price_unit = fields.Float(compute="_compute_effective_cost", store=True, digits="Product Price")
+
+    
+    @api.depends("product_qty", "price_unit", "bonus_qty")
+    def _compute_effective_cost(self):
+        for line in self:
+            paid_qty = line.product_qty or 0.0
+            bonus = line.bonus_qty or 0.0
+            total_qty = paid_qty + bonus
+            line.effective_qty = total_qty
+            line.effective_price_unit = (paid_qty * line.price_unit / total_qty) if total_qty else 0.0
+
+    def _prepare_stock_moves(self, picking):
+        moves_vals = super()._prepare_stock_moves(picking)
+        for line in self:
+            if not line.bonus_qty:
+                continue
+
+            paid_qty = line.product_qty or 0.0
+            bonus = line.bonus_qty or 0.0
+            total_qty = paid_qty + bonus
+            if not total_qty:
+                continue
+
+            # update only moves belonging to this PO line
+            for vals in moves_vals:
+                if vals.get("purchase_line_id") == line.id:
+                    vals["product_uom_qty"] = total_qty
+        return moves_vals
+
+    def _get_stock_move_price_unit(self):
+        """This is what FIFO valuation uses for incoming layers."""
+        self.ensure_one()
+        price = super()._get_stock_move_price_unit()
+
+        paid_qty = self.product_qty or 0.0
+        bonus = self.bonus_qty or 0.0
+        total_qty = paid_qty + bonus
+
+        # If there is bonus, spread paid value over total received qty
+        if total_qty and bonus:
+            return price * (paid_qty / total_qty)
+
+        return price
+
+ 
+class StockMoveLine(models.Model):
+    _inherit = 'stock.move.line'
+
+    purchase_expiry_date = fields.Date(
+        string="Expected Expiry Date (PO)",
+        compute="_compute_purchase_info",
+        store=True,
+        help="Expected expiry date coming from the related purchase order line.",
+    )
+    purchase_batch_ref = fields.Char(
+        string="رقم الدفعة (PO)",
+        compute="_compute_purchase_info",
+        store=True,
+    )
+
+    @api.depends(
+        'move_id',
+        'move_id.purchase_line_id',
+    )
+    def _compute_purchase_info(self):
+        """Pull expiry_date and batch_ref from the related purchase line, and
+        prefill standard lot_name / expiration_date used in Inventory."""
+        for line in self:
+            expiry = False
+            batch = False
+
+            pol = False
+            move = line.move_id
+
+            # Try purchase_line_id first
+            if move and 'purchase_line_id' in move._fields and move.purchase_line_id:
+                pol = move.purchase_line_id
+            # Fallback to purchase_line_ids if that exists
+            elif move and 'purchase_line_ids' in move._fields and move.purchase_line_ids:
+                pol = move.purchase_line_ids[:1]
+
+            if pol:
+                # These will be read *if they exist* on purchase.order.line
+                expiry = getattr(pol, 'expiry_date', False)
+                batch = getattr(pol, 'batch_ref', False)
+
+            # store debug copies
+            line.purchase_expiry_date = expiry
+            line.purchase_batch_ref = batch
+
+            # Push PO values into the standard inventory fields
+            if expiry:
+                line.expiration_date = fields.Datetime.to_datetime(expiry)
+            else:
+                line.expiration_date = False
+
+            if batch:
+                line.lot_name = batch
+
+
+
+
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    def _get_billed_lot_values(self):
+        """Lots/serials for vendor bills, based on done incoming stock move lines tied to PO lines."""
+        self.ensure_one()
+
+        lines = self.invoice_line_ids.filtered(lambda l: l.product_id and l.purchase_line_id)
+        purchase_lines = lines.mapped("purchase_line_id")
+        if not purchase_lines:
+            return []
+
+        smls = self.env["stock.move.line"].sudo().search([
+            ("move_id.purchase_line_id", "in", purchase_lines.ids),
+            ("state", "=", "done"),
+            ("lot_id", "!=", False),
+        ])
+
+        # group by product+lot+uom
+        grouped = {}
+        for ml in smls:
+            key = (ml.product_id.id, ml.lot_id.id, ml.product_uom_id.id)
+            grouped.setdefault(key, {"product": ml.product_id, "lot": ml.lot_id, "uom": ml.product_uom_id, "qty": 0.0})
+            grouped[key]["qty"] += ml.qty_done
+
+        result = []
+        for g in grouped.values():
+            result.append({
+                "product_name": g["product"].display_name,
+                "quantity": g["qty"],
+                "uom_name": g["uom"].display_name,
+                "lot_name": g["lot"].name,
+                "expiration_date": g["lot"].expiration_date,
+            })
+        return result
+    
+
+from odoo import fields, models
+
+class SaleReport(models.Model):
+    _inherit = "sale.report"
+
+    partner_city = fields.Char(string="Customer City", readonly=True)
+
+    def _select_sale(self):
+        return super()._select_sale() + ", partner.city as partner_city"
+
+    def _group_by_sale(self):
+        return super()._group_by_sale() + ", partner.city"
+
+
+class AccountPaymentRegister(models.TransientModel):
+    _inherit = "account.payment.register"
+
+    mandoub_employee_id = fields.Many2one(
+        "hr.employee",
+        string="Mandoub",
+    )
+
+    def _create_payment_vals_from_wizard(self, batch_result):
+        vals = super()._create_payment_vals_from_wizard(batch_result)
+        vals["mandoub_employee_id"] = self.mandoub_employee_id.id or False
+        return vals

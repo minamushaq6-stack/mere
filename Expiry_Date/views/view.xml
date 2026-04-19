@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Add the Expiry Date column to purchase order lines -->
+    <record id="purchase_order_form_expiry" model="ir.ui.view">
+        <field name="name">purchase.order.form.expiry.date</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
+                <field name="batch_ref"/>
+                <field name="expiry_date"/>
+                <field name="bonus_qty" optional="show"/>
+                <field name="effective_price_unit" readonly="1" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+        <!--print  -->
+
+    <record id="view_account_payment_register_form_inherit_mandoub" model="ir.ui.view">
+        <field name="name">account.payment.register.form.inherit.mandoub</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='communication']" position="after">
+                <field name="mandoub_employee_id"/>
+            </xpath>
+        </field>
+    </record>
+    
+    <record id="action_report_payment_receipt_custom" model="ir.actions.report">
+        <field name="name">Payment Receipt</field>
+        <field name="model">account.payment</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">Expiry_Date.payment_receipt_template</field>
+        <field name="report_file">Expiry_Date.payment_receipt_template</field>
+        <field name="print_report_name">'Payment - %s' % (object.name or '')</field>
+    </record>
+
+    <template id="payment_receipt_template">
+        <t t-call="web.external_layout_standard">
+            <t t-set="doc" t-value="doc"/>
+            <div class="page">
+                <h2>Payment Receipt</h2>
+
+                <table class="table table-sm o_main_table">
+                    <tbody>
+                        <tr>
+                            <th>Payment</th>
+                            <td><span t-esc="doc.name"/></td>
+                        </tr>
+                        <tr>
+                            <th>Date</th>
+                            <td><span t-field="doc.date"/></td>
+                        </tr>
+                        <tr>
+                            <th>Customer</th>
+                            <td><span t-field="doc.partner_id"/></td>
+                        </tr>
+                        <tr>
+                            <th>Journal</th>
+                            <td><span t-field="doc.journal_id"/></td>
+                        </tr>
+                        <tr>
+                            <th>Amount</th>
+                            <td>
+                                <span t-field="doc.amount"
+                                      t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>مندوب</th>
+                            <td><span t-field="doc.mandoub_employee_id"/></td>
+                        </tr>
+                        <tr>
+                            <th>Memo</th>
+                            <td><span t-esc="doc.ref or ''"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <t t-if="doc.matched_invoice_ids">
+                    <h3>Matched Invoices</h3>
+                    <table class="table table-sm o_main_table">
+                        <thead>
+                            <tr>
+                                <th>Invoice</th>
+                                <th>Date</th>
+                                <th>Total</th>
+                                <th>Residual</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="doc.matched_invoice_ids" t-as="inv">
+                                <tr>
+                                    <td><span t-field="inv.name"/></td>
+                                    <td><span t-field="inv.invoice_date"/></td>
+                                    <td>
+                                        <span t-field="inv.amount_total"
+                                              t-options='{"widget": "monetary", "display_currency": inv.currency_id}'/>
+                                    </td>
+                                    <td>
+                                        <span t-field="inv.amount_residual"
+                                              t-options='{"widget": "monetary", "display_currency": inv.currency_id}'/>
+                                    </td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </t>
+
+            </div>
+        </t>
+    </template>
+
+    <!--  -->
+    <record id="view_account_payment_form_inherit_mandoub" model="ir.ui.view">
+        <field name="name">account.payment.form.inherit.mandoub</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="mandoub_employee_id"/>
+            </xpath>
+
+            <xpath expr="//header" position="inside">
+                <button name="%(action_report_payment_receipt_custom)d"
+                        type="action"
+                        string="Print Payment"
+                        class="btn-primary"
+                        invisible="'state' != 'posted'"/>
+            </xpath>
+        </field>
+    </record>
+
+
+</odoo>
+
+
+
+
