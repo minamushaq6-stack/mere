@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- 1. The Report Action bound directly to sale.report -->
+    <record id="action_report_custom_sale_analysis" model="ir.actions.report">
+        <field name="name">طباعة أسطر التقرير (Print Report Lines)</field>
+        <field name="model">sale.report</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpt_bluepharm_custom.report_custom_sale_analysis_template</field>
+        <field name="report_file">bpt_bluepharm_custom.report_custom_sale_analysis_template</field>
+        <field name="print_report_name">'Sales Analysis Report'</field>
+        <!-- Bind it to the sale.report list view Action menu -->
+        <field name="binding_model_id" ref="sale.model_sale_report"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- 2. The QWeb PDF Template -->
+    <template id="report_custom_sale_analysis_template">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" dir="rtl">
+                    
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h2>تقرير مبيعات</h2>
+                        </div>
+                    </div>
+
+                    <!-- Consolidated Table for all selected sale.report lines -->
+                    <table class="table table-sm table-bordered mt-4">
+                        <thead style="background-color: #f2f2f2;">
+                            <tr>
+                                <th>رقم الطلب (Order)</th>
+                                <th>التاريخ (Date)</th>
+                                <th>العميل (Customer)</th>
+                                <th>المندوب التجاري (Comm. Broker)</th>
+                                <th>المندوب العلمي (Sci. Broker)</th>
+                                <th>المخزن (Warehouse)</th>
+                                <th>المنتج (Product)</th>
+                                <th class="text-center">الكمية (Qty)</th>
+                                <th class="text-center">الإجمالي (Total)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 'docs' contains all the selected sale.report rows -->
+                            <t t-foreach="docs" t-as="line">
+                                <tr>
+                                    <!-- In sale.report, 'name' holds the Order Reference -->
+                                    <td><span t-field="line.name"/></td>
+                                    <td><span t-field="line.date" t-options='{"widget": "date"}'/></td>
+                                    <td><span t-field="line.partner_id.name"/></td>
+                                    <td><span t-field="line.commercial_broker.name"/></td>
+                                    <td><span t-field="line.science_broker.name"/></td>
+                                    <td><span t-field="line.bpt_warehouse_id.name"/></td>
+                                    <td><span t-field="line.product_id.name"/></td>
+                                    <td class="text-center"><span t-field="line.product_uom_qty"/></td>
+                                    <td class="text-center"><span t-field="line.price_total"/></td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                    
+                </div>
+            </t>
+        </t>
+    </template>
+
+</odoo>
