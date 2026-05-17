@@ -6,6 +6,7 @@
     'depends': ['account'],
     'data': [
         'views/account_payment_views.xml',
+        'views/account_payment_invoice_wizard.xml',
     ],
     'installable': True,
     'application': False,
