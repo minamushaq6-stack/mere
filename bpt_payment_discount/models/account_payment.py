@@ -29,7 +29,6 @@ class AccountPayment(models.Model):
     def _compute_calculated_discount(self):
         for payment in self:
             if payment.discount_type == 'percentage':
-                # e.g., 10% of 1000 = 100
                 payment.calculated_discount = payment.amount * (payment.discount_amount / 100.0)
             elif payment.discount_type == 'flat':
                 payment.calculated_discount = payment.discount_amount
@@ -47,30 +46,100 @@ class AccountPayment(models.Model):
                     raise ValidationError("Flat discount amount must be 0 or greater.")
 
     def action_post(self):
-        """ Override action_post to inject the discount journal items. """
+        """ Override action_post to adjust payment amount and generate a separate discount move. """
+        
+        # Dictionary to store the correct calculated discount before we alter the payment amount
+        discount_data = {}
+
+        # Step 1: Pre-process the payments to apply the net amount
         for payment in self:
             if payment.calculated_discount > 0:
                 if not payment.discount_account_id:
                     raise ValidationError("You must select a Discount Account to apply a discount.")
                 
-                # We deduct the discount from the main payment amount so the bank gets the net amount,
-                # but the customer's invoice gets credited for the full amount.
                 net_amount = payment.amount - payment.calculated_discount
+                
                 if net_amount <= 0:
                     raise ValidationError("Discount cannot be greater than or equal to the payment amount.")
                 
-                # Update the payment amount to the net amount hitting the bank
-                payment.amount = net_amount
+                # Save the static discount amount to use in Step 4
+                discount_data[payment.id] = payment.calculated_discount
+                
+                # CRITICAL: We convert percentage discounts to flat. 
+                # If we lower the base amount from $100 to $50, a 50% discount 
+                # would dynamically recalculate down to $25. Converting to flat 
+                # preserves the exact $50 discount the user intended.
+                payment.write({
+                    'amount': net_amount,
+                    'discount_type': 'flat',
+                    'discount_amount': payment.calculated_discount
+                })
 
-                # Prepare the write-off line for the discount
-                write_off_vals = {
-                    'name': 'Payment Discount',
-                    'amount': payment.calculated_discount,
-                    'account_id': payment.discount_account_id.id,
+        # Step 2: FORCE the ORM to flush changes to the database.
+        # This guarantees Odoo rebuilds the draft account.move lines to perfectly 
+        # reflect the new net_amount BEFORE we trigger the posting process.
+        self.env.flush_all()
+
+        # Step 3: Allow Odoo to post the normal payment entry (now correctly at the net amount)
+        res = super(AccountPayment, self).action_post()
+
+        # Step 4: Generate the separate journal entry for the discount
+        for payment in self:
+            discount = discount_data.get(payment.id)
+            if discount:
+                is_inbound = payment.payment_type == 'inbound'
+                currency = payment.currency_id
+                company_currency = payment.company_id.currency_id
+                
+                # Handle multi-currency conversions
+                if currency != company_currency:
+                    discount_company = currency._convert(
+                        discount, company_currency, payment.company_id, payment.date
+                    )
+                else:
+                    discount_company = discount
+
+                # Fetch a "General" journal to house the discount
+                journal = self.env['account.journal'].search([
+                    ('type', '=', 'general'),
+                    ('company_id', '=', payment.company_id.id)
+                ], limit=1)
+                
+                if not journal:
+                    raise ValidationError("Please configure at least one 'Miscellaneous/General' operations journal to post discounts.")
+
+                # Build the separate discount move mapping
+                move_vals = {
+                    'move_type': 'entry',
+                    'date': payment.date,
+                    'journal_id': journal.id,
+                    'ref': f"Discount for Payment {payment.name}",
+                    'line_ids': [
+                        # AR/AP Line (Balances out the remaining invoice gross)
+                        (0, 0, {
+                            'name': f"Discount Allocation ({payment.name})",
+                            'account_id': payment.destination_account_id.id,
+                            'debit': discount_company if not is_inbound else 0.0,
+                            'credit': discount_company if is_inbound else 0.0,
+                            'amount_currency': -discount if is_inbound else discount,
+                            'currency_id': currency.id,
+                            'partner_id': payment.partner_id.id,
+                        }),
+                        # Discount Expense/Income Line
+                        (0, 0, {
+                            'name': f"Payment Discount ({payment.name})",
+                            'account_id': payment.discount_account_id.id,
+                            'debit': discount_company if is_inbound else 0.0,
+                            'credit': discount_company if not is_inbound else 0.0,
+                            'amount_currency': discount if is_inbound else -discount,
+                            'currency_id': currency.id,
+                            'partner_id': payment.partner_id.id,
+                        }),
+                    ]
                 }
                 
-                # We pass the write-off into the move generation context
-                payment = payment.with_context(default_write_off_line_vals=write_off_vals)
+                # Create and post the independent discount move
+                discount_move = self.env['account.move'].create(move_vals)
+                discount_move.action_post()
 
-        # Call the standard post method which will now include our adjustments
-        return super(AccountPayment, self).action_post()
+        return res
