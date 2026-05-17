@@ -1,0 +1,13 @@
+{
+    'name': 'Sale Refund',
+    'version': '1.0',
+    'category': 'Sales',
+    'summary': 'Manage Sale Refunds, automate receipts and credit notes',
+    'depends': ['sale_management', 'sale_stock', 'account'],
+    'data': [
+        'views/sale_order_views.xml',
+    ],
+    'installable': True,
+    'application': False,
+    'license': 'LGPL-3',
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_invoice_tree_inherit_custom" model="ir.ui.view">
+        <field name="name">account.move.tree.inherit.custom</field>
+        <field name="model">account.move</field>
+        <!-- The standard external ID for the invoice list view -->
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            
+            <!-- Locate an existing field to position your new field -->
+            <xpath expr="//field[@name='invoice_partner_display_name']" position="after">
+                <!-- optional="show" allows users to toggle the field from the UI's three-dot menu -->
+                <field name="invoice_user_id" string="المندوب"/>
+            </xpath>
+
+            <xpath expr="//field[@name='amount_total_in_currency_signed']" position="after">
+                <field name="bpt_amount_paid"/>
+            </xpath>
+            
+        </field>
+    </record>
+</odoo>

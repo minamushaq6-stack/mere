@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_payment_register_form_inherit_discount" model="ir.ui.view">
+        <field name="name">account.payment.register.form.inherit.discount</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            
+            <!-- Target the standard amount field to place our discount fields underneath it -->
+            <xpath expr="//field[@name='payment_date']" position="before">
+                <field name="discount_type" widget="radio" options="{'horizontal': true}"/>
+                
+                <field name="discount_amount" 
+                       invisible="discount_type == False"/>
+                       
+                <field name="calculated_discount" 
+                       invisible="discount_type == False" 
+                       readonly="1" 
+                       force_save="1"/>
+                       
+                <field name="discount_account_id" 
+                       invisible="discount_type == False" 
+                       required="discount_type != False"/>
+            </xpath>
+
+        </field>
+    </record>
+</odoo>
