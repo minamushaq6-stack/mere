@@ -25,6 +25,27 @@ class AccountPayment(models.Model):
         store=True
     )
 
+    # --- History Tracking Fields ---
+    selected_payment_type = fields.Selection([
+        ('percentage', 'Percentage (%)'),
+        ('flat', 'Flat Value')
+    ], string="Selected Discount Type", readonly=True, copy=False, help="Stores the original discount type selected by the user before posting.")
+    
+    selected_payment_amount = fields.Monetary(
+        string="Original Payment Amount (Before discount)", 
+        currency_field='currency_id', 
+        readonly=True, 
+        copy=False,
+        help="Stores the original payment amount entered by the user before applying the discount."
+    )
+    
+    selected_discount_amount = fields.Float(
+        string="Discount Amount", 
+        readonly=True, 
+        copy=False,
+        help="Stores the original discount amount (percentage or flat) entered by the user before posting."
+    )
+
     @api.depends('amount', 'discount_type', 'discount_amount')
     def _compute_calculated_discount(self):
         for payment in self:
@@ -46,7 +67,7 @@ class AccountPayment(models.Model):
                     raise ValidationError("Flat discount amount must be 0 or greater.")
 
     def action_post(self):
-        """ Override action_post to adjust payment amount and generate a separate discount move. """
+        """ Override action_post to adjust payment amount, log history, and generate a separate discount move. """
         
         # Dictionary to store the correct calculated discount before we alter the payment amount
         discount_data = {}
@@ -65,11 +86,11 @@ class AccountPayment(models.Model):
                 # Save the static discount amount to use in Step 4
                 discount_data[payment.id] = payment.calculated_discount
                 
-                # CRITICAL: We convert percentage discounts to flat. 
-                # If we lower the base amount from $100 to $50, a 50% discount 
-                # would dynamically recalculate down to $25. Converting to flat 
-                # preserves the exact $50 discount the user intended.
+                # CRITICAL: Save history and convert percentage discounts to flat. 
                 payment.write({
+                    'selected_payment_type': payment.discount_type,
+                    'selected_payment_amount': payment.amount,
+                    'selected_discount_amount': payment.discount_amount,
                     'amount': net_amount,
                     'discount_type': 'flat',
                     'discount_amount': payment.calculated_discount

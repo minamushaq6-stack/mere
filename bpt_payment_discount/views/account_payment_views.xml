@@ -8,18 +8,32 @@
             
             <!-- Target the container div, not the field itself -->
             <xpath expr="//div[@name='amount_div']" position="after">
-                <field name="discount_type" widget="radio" options="{'horizontal': true}"/>
+                
+                <!-- 1. Active Input Fields (Hidden when Posted) -->
+                <field name="discount_type" widget="radio" options="{'horizontal': true}" 
+                       invisible="state == 'paid'"/>
                 
                 <field name="discount_amount" 
-                       invisible="not discount_type"/>
+                       invisible="not discount_type or state == 'paid'"/>
+                
+                <!-- 2. Historical Fields (Visible ONLY when Posted AND a discount was applied) -->
+                <field name="selected_payment_type" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
+                
+                <field name="selected_discount_amount" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
+
+                <field name="selected_payment_amount" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
                        
+                <!-- 3. General Fields (Visible if a discount is being applied or was applied) -->
                 <field name="calculated_discount" 
-                       invisible="not discount_type" 
+                       invisible="not discount_type and not selected_payment_type" 
                        readonly="1" 
                        force_save="1"/>
                        
                 <field name="discount_account_id" 
-                       invisible="not discount_type" 
+                       invisible="not discount_type and not selected_payment_type" readonly="state == 'paid'"
                        required="discount_type"/>
             </xpath>
 
