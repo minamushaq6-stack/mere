@@ -22,6 +22,12 @@
                 style="position: fixed; top: -2mm; left: -2mm; width: 250mm; height: 350mm; z-index: -1; margin: 0; padding: 0;" 
                 alt="Background"/>
 
+            
+            <!-- 1. Fetch the related Sale Order(s) through the invoice lines -->
+                <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
+                <!-- Grab the first sale order if it exists -->
+                <t t-set="sale_order" t-value="sale_orders and sale_orders[0] or False"/>
+
             <!-- 3. CONTENT: Kept your relative positioning and padding -->
             <div class="page" dir="rtl" style="font-family: 'Arial', sans-serif; font-size: 14px; position: relative; z-index: 1; padding: 15mm 5mm; padding-top: 220px;">
                 <div class="row mb-3">
@@ -47,19 +53,23 @@
                 <div class="row">
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
-                        <span t-field="o.invoice_user_id.name"/>
+                        <!-- If a sale order is found, show the custom field, otherwise fallback to the invoice user -->
+                        <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
+                        <span t-else=""/>
                     </div>
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
-                        <span>-</span> 
+                        <!-- Print the scientific_broker if available, else print '-' -->
+                        <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
+                        <span t-else="">-</span> 
                     </div>
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المحافظة:</strong> 
-                        <span t-field="o.partner_id.state_id.name"/>
+                        <span t-field="o.partner_id.city"/>
                     </div>
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المنطقة:</strong> 
-                        <span t-field="o.partner_id.city"/>
+                        <span t-field="o.partner_id.street"/>
                     </div>
                 </div>
 
