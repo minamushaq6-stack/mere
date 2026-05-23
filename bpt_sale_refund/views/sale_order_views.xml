@@ -64,4 +64,68 @@
     <record id="sale.action_orders" model="ir.actions.act_window">
         <field name="domain">[('state', 'not in', ('draft', 'sent', 'cancel', 'refund', 'refund_confirmed'))]</field>
     </record>
+
+
+
+    <record id="view_order_form_inherit_sale_lot_expiry_select" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.sale.lot.expiry.select</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+
+            <!-- Sale order line list view -->
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="after">
+                <field name="available_lot_ids" invisible="1"/>
+
+                <field name="selected_lot_id"
+                       string="Lot / Serial"
+                       domain="[('id', 'in', available_lot_ids)]"
+                       context="{
+                           'default_product_id': product_id,
+                           'default_company_id': company_id
+                       }"
+                       options="{'no_create': True, 'no_open': False}"
+                       optional="show"
+                       invisible="not product_id"/>
+
+                <field name="selected_lot_expiration_date"
+                       string="Expiry Date"
+                       readonly="1"
+                       optional="show"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_available_qty"
+                       string="Lot Available Qty"
+                       readonly="1"
+                       optional="hide"
+                       invisible="not selected_lot_id"/>
+            </xpath>
+
+            <!-- Sale order line form popup -->
+            <xpath expr="//field[@name='order_line']/form//field[@name='product_uom_qty']" position="after">
+                <field name="available_lot_ids" invisible="1"/>
+
+                <field name="selected_lot_id"
+                       string="Lot / Serial"
+                       domain="[('id', 'in', available_lot_ids)]"
+                       context="{
+                           'default_product_id': product_id,
+                           'default_company_id': company_id
+                       }"
+                       options="{'no_create': True, 'no_open': False}"
+                       invisible="not product_id"/>
+
+                <field name="selected_lot_expiration_date"
+                       string="Expiry Date"
+                       readonly="1"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_available_qty"
+                       string="Lot Available Qty"
+                       readonly="1"
+                       invisible="not selected_lot_id"/>
+            </xpath>
+
+        </field>
+    </record>
 </odoo>
