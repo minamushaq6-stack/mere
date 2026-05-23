@@ -95,3 +95,300 @@ class SaleOrder(models.Model):
 
                 # 4. Update Order State
                 order.write({'state': 'refund_confirmed', 'invoice_status': 'invoiced'})
+
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError
+from odoo.tools.float_utils import float_compare
+
+
+class SaleOrderLine(models.Model):
+    _inherit = "sale.order.line"
+
+    available_lot_ids = fields.Many2many(
+        comodel_name="stock.lot",
+        compute="_compute_available_lot_ids",
+        string="Available Lots",
+    )
+
+    selected_lot_id = fields.Many2one(
+        comodel_name="stock.lot",
+        string="Lot / Serial",
+        copy=False,
+        check_company=True,
+        help="Lot/Serial selected from the Sale Order. It will be applied to the Delivery Order.",
+    )
+
+    selected_lot_expiration_date = fields.Datetime(
+        string="Expiration Date",
+        related="selected_lot_id.expiration_date",
+        readonly=True,
+        store=False,
+    )
+
+    selected_lot_available_qty = fields.Float(
+        string="Lot Available Qty",
+        compute="_compute_selected_lot_available_qty",
+        readonly=True,
+    )
+
+    @api.depends(
+        "product_id",
+        "order_id.warehouse_id",
+        "company_id",
+    )
+    def _compute_available_lot_ids(self):
+        Quant = self.env["stock.quant"].sudo()
+
+        for line in self:
+            line.available_lot_ids = False
+
+            product = line.product_id
+            warehouse = line.order_id.warehouse_id
+
+            if not product or not warehouse:
+                continue
+
+            if product.tracking == "none":
+                continue
+
+            stock_location = warehouse.lot_stock_id
+            if not stock_location:
+                continue
+
+            domain = [
+                ("product_id", "=", product.id),
+                ("location_id", "child_of", stock_location.id),
+                ("lot_id", "!=", False),
+            ]
+
+            if line.company_id:
+                domain += [
+                    "|",
+                    ("company_id", "=", False),
+                    ("company_id", "=", line.company_id.id),
+                ]
+
+            quants = Quant.search(domain)
+
+            available_lot_ids = []
+            rounding = product.uom_id.rounding
+
+            for quant in quants:
+                available_qty = quant.quantity - quant.reserved_quantity
+                if float_compare(available_qty, 0.0, precision_rounding=rounding) > 0:
+                    available_lot_ids.append(quant.lot_id.id)
+
+            line.available_lot_ids = [(6, 0, list(set(available_lot_ids)))]
+
+    @api.depends(
+        "selected_lot_id",
+        "product_id",
+        "product_uom_id",
+        "order_id.warehouse_id",
+    )
+    def _compute_selected_lot_available_qty(self):
+        Quant = self.env["stock.quant"].sudo()
+
+        for line in self:
+            line.selected_lot_available_qty = 0.0
+
+            if not line.selected_lot_id or not line.product_id or not line.order_id.warehouse_id:
+                continue
+
+            stock_location = line.order_id.warehouse_id.lot_stock_id
+
+            available_qty = Quant._get_available_quantity(
+                line.product_id,
+                stock_location,
+                lot_id=line.selected_lot_id,
+                strict=False,
+            )
+
+            if line.product_uom_id and line.product_uom_id != line.product_id.uom_id:
+                available_qty = line.product_id.uom_id._compute_quantity(
+                    available_qty,
+                    line.product_uom_id,
+                )
+
+            line.selected_lot_available_qty = available_qty
+
+    @api.onchange("product_id", "order_id.warehouse_id")
+    def _onchange_product_or_warehouse_reset_lot(self):
+        for line in self:
+            if not line.selected_lot_id:
+                continue
+
+            if line.selected_lot_id.product_id != line.product_id:
+                line.selected_lot_id = False
+                continue
+
+            if line.available_lot_ids and line.selected_lot_id not in line.available_lot_ids:
+                line.selected_lot_id = False
+
+    def _validate_selected_lot_before_confirm(self):
+        Quant = self.env["stock.quant"].sudo()
+        errors = []
+
+        for line in self:
+            if line.display_type:
+                continue
+
+            if not line.selected_lot_id:
+                continue
+
+            product = line.product_id
+            lot = line.selected_lot_id
+            warehouse = line.order_id.warehouse_id
+
+            if not product:
+                continue
+
+            if product.tracking == "none":
+                errors.append(
+                    _("%s: product is not tracked by lot/serial.")
+                    % (product.display_name,)
+                )
+                continue
+
+            if lot.product_id != product:
+                errors.append(
+                    _("%s: selected lot does not belong to this product.")
+                    % (product.display_name,)
+                )
+                continue
+
+            if product.tracking == "serial":
+                qty_in_product_uom = line.product_uom_id._compute_quantity(
+                    line.product_uom_qty,
+                    product.uom_id,
+                )
+                if float_compare(
+                    qty_in_product_uom,
+                    1.0,
+                    precision_rounding=product.uom_id.rounding,
+                ) > 0:
+                    errors.append(
+                        _("%s: serial-tracked products can only use quantity 1 per selected serial number.")
+                        % (product.display_name,)
+                    )
+                    continue
+
+            if not warehouse:
+                errors.append(
+                    _("%s: no warehouse found on the sale order.")
+                    % (product.display_name,)
+                )
+                continue
+
+            stock_location = warehouse.lot_stock_id
+
+            required_qty = line.product_uom_id._compute_quantity(
+                line.product_uom_qty,
+                product.uom_id,
+            )
+
+            available_qty = Quant._get_available_quantity(
+                product,
+                stock_location,
+                lot_id=lot,
+                strict=False,
+            )
+
+            if float_compare(
+                available_qty,
+                required_qty,
+                precision_rounding=product.uom_id.rounding,
+            ) < 0:
+                errors.append(
+                    _(
+                        "%(product)s / Lot %(lot)s: required %(required).2f %(uom)s, available %(available).2f %(uom)s."
+                    )
+                    % {
+                        "product": product.display_name,
+                        "lot": lot.name,
+                        "required": required_qty,
+                        "available": available_qty,
+                        "uom": product.uom_id.name,
+                    }
+                )
+
+        if errors:
+            raise UserError(
+                _("You cannot confirm this Sale Order because of selected lot issues:\n\n- ")
+                + "\n- ".join(errors)
+            )
+    def _get_related_stock_moves_for_selected_lot(self):
+        self.ensure_one()
+
+        moves = self.env["stock.move"]
+
+        # Some Odoo versions have sale.order.line.move_ids
+        if "move_ids" in self._fields:
+            moves |= self.move_ids
+
+        # Fallback: find moves from the sale order pickings by product
+        if not moves and self.order_id:
+            candidate_moves = self.order_id.picking_ids.move_ids.filtered(
+                lambda move: move.product_id == self.product_id
+                and move.state not in ("done", "cancel")
+            )
+
+            # Prefer moves without an already selected lot
+            moves = candidate_moves.filtered(lambda move: not move.sale_selected_lot_id)
+
+            if not moves:
+                moves = candidate_moves
+
+        return moves
+
+
+    def _apply_selected_lot_to_related_moves(self):
+        for line in self:
+            if not line.selected_lot_id:
+                continue
+
+            moves = line._get_related_stock_moves_for_selected_lot()
+
+            for move in moves:
+                if move.product_id != line.product_id:
+                    continue
+
+                move.sale_selected_lot_id = line.selected_lot_id.id
+
+            moves._apply_sale_selected_lot_to_move_lines()
+
+        return True
+
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        fields_affecting_lot = {
+            "selected_lot_id",
+            "product_id",
+            "product_uom_qty",
+            "product_uom_id",
+        }
+
+        if fields_affecting_lot.intersection(vals.keys()):
+            confirmed_lines = self.filtered(
+                lambda line: line.order_id.state in ("sale", "done")
+            )
+            if confirmed_lines:
+                confirmed_lines._validate_selected_lot_before_confirm()
+                confirmed_lines._apply_selected_lot_to_related_moves()
+
+        return res
+
+
+class SaleOrder(models.Model):
+    _inherit = "sale.order"
+
+    def action_confirm(self):
+        self.mapped("order_line")._validate_selected_lot_before_confirm()
+
+        res = super().action_confirm()
+
+        self.mapped("order_line")._apply_selected_lot_to_related_moves()
+
+        return res
