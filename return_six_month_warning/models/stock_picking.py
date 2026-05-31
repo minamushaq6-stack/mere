@@ -83,7 +83,9 @@ class StockPicking(models.Model):
             return False
 
         reference_dt = fields.Datetime.to_datetime(reference_date)
-        limit_dt = fields.Datetime.now() - relativedelta(months=6)
+        # limit_dt = fields.Datetime.now() - relativedelta(months=6)
+        limit_dt = fields.Datetime.now() - relativedelta(minutes=2)
+
         return reference_dt < limit_dt
 
     def _open_six_month_warning_wizard(self):
