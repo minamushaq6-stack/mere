@@ -1,26 +1,34 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <record id="view_move_form_return_invoice_admin_approval" model="ir.ui.view">
         <field name="name">account.move.form.return.invoice.admin.approval</field>
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//form/header" position="inside">
+            <!-- Hidden technical fields used by the header button conditions. -->
+            <xpath expr="//sheet" position="inside">
+                <field name="return_is_old_refund" invisible="1"/>
+                <field name="return_reference_date" invisible="1"/>
+                <field name="return_admin_approved" invisible="1"/>
+                <field name="return_admin_approval_requested" invisible="1"/>
+            </xpath>
+
+            <!-- After the employee sends the notification, hide the normal Confirm button.
+                 Before sending, Confirm remains visible so employee can click it and open the warning wizard.
+                 We use add/separator to preserve Odoo's original invisible condition. -->
+            <xpath expr="//header/button[@name='action_post']" position="attributes">
+                <attribute name="invisible" add="(return_is_old_refund and return_admin_approval_requested and not return_admin_approved)" separator=" or "/>
+            </xpath>
+
+            <!-- Admin-only approval button.
+                 It is invisible for normal invoices, invisible for credit notes within the allowed period,
+                 and visible only for old draft credit notes to Accounting Manager/Admin users. -->
+            <xpath expr="//header/button[@name='action_post'][1]" position="after">
                 <button name="action_confirm_admin_approval"
                         string="Confirm Admin Approval"
                         type="object"
                         class="btn-primary"
-                        groups="account.group_account_manager"
-                        invisible="move_type not in ['out_refund', 'in_refund'] or return_admin_approved or state != 'draft'"/>
-            </xpath>
-
-            <xpath expr="//sheet" position="inside">
-                <group string="Return Admin Approval"
-                       invisible="move_type not in ['out_refund', 'in_refund']">
-                    <field name="return_admin_approved" readonly="1"/>
-                    <field name="return_admin_approved_by_id" readonly="1" invisible="not return_admin_approved"/>
-                    <field name="return_admin_approved_on" readonly="1" invisible="not return_admin_approved"/>
-                </group>
+                        groups="account.group_account_manager,base.group_system"
+                        invisible="state != 'draft' or not return_is_old_refund or return_admin_approved"/>
             </xpath>
         </field>
     </record>
