@@ -133,28 +133,20 @@ class AccountMove(models.Model):
     def _get_return_admin_approval_users(self):
         self.ensure_one()
 
-        group_xmlids = (
-            "account.group_account_manager",
-            "base.group_system",
-        )
+        Users = self.env["res.users"].sudo()
 
-        groups = self.env["res.groups"].sudo()
-        for xmlid in group_xmlids:
-            group = self.env.ref(xmlid, raise_if_not_found=False)
-            if group:
-                groups |= group.sudo()
-
-        if not groups:
-            return self.env["res.users"]
-
-        users = self.env["res.users"].sudo().search([
-            ("groups_id", "in", groups.ids),
+        internal_users = Users.search([
             ("active", "=", True),
             ("share", "=", False),
         ])
 
-        return users
+        admin_users = internal_users.filtered(
+            lambda user:
+                user.has_group("account.group_account_manager")
+                or user.has_group("base.group_system")
+        )
 
+        return admin_users
     def _request_return_admin_approval(self):
         self.ensure_one()
 
@@ -174,6 +166,13 @@ class AccountMove(models.Model):
             "name": self.name or self.display_name,
             "date": self.return_reference_date,
         }
+
+        admin_users = self._get_return_admin_approval_users()
+
+        if not admin_users:
+            raise UserError(_(
+                "No Accounting Manager or Administrator user was found to approve this return invoice."
+            ))
 
         activity_type = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
         admin_users = self._get_return_admin_approval_users()
