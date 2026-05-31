@@ -1,3 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_return_six_month_warning_wizard,return.six.month.warning.wizard,model_return_six_month_warning_wizard,stock.group_stock_manager,1,1,1,1
-access_return_six_month_warning_wizard_admin,return.six.month.warning.wizard.admin,model_return_six_month_warning_wizard,base.group_system,1,1,1,1
