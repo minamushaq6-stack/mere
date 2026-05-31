@@ -60,13 +60,13 @@ class AccountMove(models.Model):
         """Use the original invoice date when the credit note reverses an invoice."""
         self.ensure_one()
         original_invoice = self.reversed_entry_id
-        # reference_date = (
-        #     original_invoice.invoice_date
-        #     or original_invoice.date
-        #     or self.invoice_date
-        #     or self.date
-        # )
-        reference_date = original_invoice.invoice_date
+        reference_date = (
+            original_invoice.invoice_date
+            or original_invoice.date
+            or self.invoice_date
+            or self.date
+        )
+        # reference_date = original_invoice.invoice_date
         if reference_date:
             return fields.Date.to_date(reference_date)
         if self.create_date:
@@ -81,8 +81,8 @@ class AccountMove(models.Model):
             return fields.Date.context_today(self) - relativedelta(days=1)
         """
         self.ensure_one()
-        # return fields.Date.context_today(self) - relativedelta(months=6)
-        return fields.Date.context_today(self) - relativedelta(days=2)
+        return fields.Date.context_today(self) - relativedelta(months=6)
+        # return fields.Date.context_today(self) - relativedelta(days=2)
 
 
     def _compute_return_invoice_approval_flags(self):
