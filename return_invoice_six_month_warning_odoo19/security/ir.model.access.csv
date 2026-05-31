@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_return_invoice_six_month_warning_wizard,return.invoice.six.month.warning.wizard,model_return_invoice_six_month_warning_wizard,base.group_user,1,1,1,1
