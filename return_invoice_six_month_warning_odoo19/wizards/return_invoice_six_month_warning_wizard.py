@@ -24,4 +24,4 @@ class ReturnInvoiceSixMonthWarningWizard(models.TransientModel):
         self.ensure_one()
         return self.move_id.with_context(
             skip_return_invoice_six_month_warning=True
-        ).action_confirm_admin_approval()
+        )._action_confirm_admin_approval_after_warning()

@@ -1,7 +1,7 @@
 from dateutil.relativedelta import relativedelta
 
 from odoo import _, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 
 
 class AccountMove(models.Model):
@@ -36,9 +36,10 @@ class AccountMove(models.Model):
 
         Priority:
         1) Original invoice date through reversed_entry_id, when this credit note was created from an invoice.
-        2) Current credit note invoice_date.
-        3) Current accounting date.
-        4) Creation date fallback.
+        2) Original invoice accounting date.
+        3) Current credit note invoice date.
+        4) Current accounting date.
+        5) Creation date fallback.
         """
         self.ensure_one()
 
@@ -65,9 +66,18 @@ class AccountMove(models.Model):
 
         reference_date = self._get_return_invoice_reference_date()
         # limit_date = fields.Date.context_today(self) - relativedelta(months=6)
-        limit_date = fields.Date.context_today(self) - relativedelta(minutes=2)
+        limit_date = fields.Date.context_today(self) - relativedelta(days=1)
 
         return reference_date < limit_date
+
+    def _return_invoice_needs_admin_approval(self):
+        """True when posting must be blocked until admin approval is accepted."""
+        self.ensure_one()
+        return (
+            self._is_return_invoice_move()
+            and self._is_return_invoice_older_than_six_months()
+            and not self.return_admin_approved
+        )
 
     def _check_return_admin_approval_rights(self):
         """Only Accounting Manager or Settings/Admin can approve."""
@@ -77,60 +87,80 @@ class AccountMove(models.Model):
         ):
             raise AccessError(_("Only an Accounting Manager or Administrator can approve return invoices."))
 
+    def _open_return_invoice_six_month_warning_wizard(self):
+        self.ensure_one()
+        reference_date = self._get_return_invoice_reference_date()
+        return {
+            "name": _("Return Invoice Older Than 6 Months"),
+            "type": "ir.actions.act_window",
+            "res_model": "return.invoice.six.month.warning.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_move_id": self.id,
+                "default_reference_date": reference_date,
+                "default_message": _(
+                    "This return invoice / credit note is related to an invoice date older than 6 months. "
+                    "Admin approval is required to continue."
+                ),
+            },
+        }
+
+    def action_post(self):
+        """
+        Protect the normal Odoo Confirm button too.
+
+        Without this override, users can bypass the custom Confirm Admin Approval button
+        by clicking the standard Confirm button on the invoice/credit note form.
+        """
+        if not self.env.context.get("skip_return_invoice_six_month_warning"):
+            moves_need_approval = self.filtered(lambda move: move._return_invoice_needs_admin_approval())
+            if moves_need_approval:
+                if len(moves_need_approval) > 1:
+                    raise UserError(_(
+                        "Some return invoices / credit notes are older than 6 months. "
+                        "Please open each one and approve it using Confirm Admin Approval."
+                    ))
+                return moves_need_approval._open_return_invoice_six_month_warning_wizard()
+
+        return super().action_post()
+
     def action_confirm_admin_approval(self):
         """
         Button method: Confirm Admin Approval.
 
-        - If credit note/return invoice is older than 6 months: open warning wizard.
-        - If it is not older than 6 months: continue normal approval behavior.
+        - Older than 6 months: show warning wizard first.
+        - Not older than 6 months: behave like normal Confirm/Post.
         """
         self.ensure_one()
         self._check_return_admin_approval_rights()
 
         if (
             not self.env.context.get("skip_return_invoice_six_month_warning")
-            and self._is_return_invoice_older_than_six_months()
+            and self._return_invoice_needs_admin_approval()
         ):
-            reference_date = self._get_return_invoice_reference_date()
-            return {
-                "name": _("Return Invoice Older Than 6 Months"),
-                "type": "ir.actions.act_window",
-                "res_model": "return.invoice.six.month.warning.wizard",
-                "view_mode": "form",
-                "target": "new",
-                "context": {
-                    "default_move_id": self.id,
-                    "default_reference_date": reference_date,
-                    "default_message": _(
-                        "This return invoice / credit note is related to an invoice date older than 6 months. "
-                        "Admin approval is required to continue."
-                    ),
-                },
-            }
+            return self._open_return_invoice_six_month_warning_wizard()
 
         return self._action_confirm_admin_approval_after_warning()
 
     def _action_confirm_admin_approval_after_warning(self):
         """
-        Approval after warning is accepted, or direct approval when the invoice is not older than 6 months.
-
-        If another custom module already had action_confirm_admin_approval(), put that module in this
-        module's depends list, then super() will run its original behavior too.
+        Called after the warning is accepted, or directly when no warning is required.
+        It marks the approval, then posts the credit note if still in draft.
         """
         self.ensure_one()
         self._check_return_admin_approval_rights()
 
-        result = True
-        try:
-            result = super().action_confirm_admin_approval()
-        except AttributeError:
-            # Standard account.move has no action_confirm_admin_approval method.
-            # This addon stays self-contained by marking the return as approved.
-            result = True
+        if self._is_return_invoice_move() and not self.return_admin_approved:
+            self.write({
+                "return_admin_approved": True,
+                "return_admin_approved_by_id": self.env.user.id,
+                "return_admin_approved_on": fields.Datetime.now(),
+            })
 
-        self.write({
-            "return_admin_approved": True,
-            "return_admin_approved_by_id": self.env.user.id,
-            "return_admin_approved_on": fields.Datetime.now(),
-        })
-        return result or True
+        # If this module is installed alone, this is the real normal behavior.
+        # It also prevents bypass because action_post() itself is protected above.
+        if self.state == "draft":
+            return self.with_context(skip_return_invoice_six_month_warning=True).action_post()
+
+        return True

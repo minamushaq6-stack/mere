@@ -1,10 +1,9 @@
 {
     "name": "Return Invoice Six Month Warning",
     "summary": "Show approval warning for invoice returns older than six months",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Accounting",
-    "author": "Mustafa Thaeer",
-    "website": "https://github.com/mustafa327",
+    "author": "Mustafa Thaeer / ChatGPT",
     "license": "LGPL-3",
     "depends": ["account"],
     "data": [
