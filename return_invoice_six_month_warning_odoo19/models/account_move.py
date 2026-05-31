@@ -132,12 +132,28 @@ class AccountMove(models.Model):
 
     def _get_return_admin_approval_users(self):
         self.ensure_one()
-        users = self.env["res.users"]
-        for xmlid in ("account.group_account_manager", "base.group_system"):
+
+        group_xmlids = (
+            "account.group_account_manager",
+            "base.group_system",
+        )
+
+        groups = self.env["res.groups"].sudo()
+        for xmlid in group_xmlids:
             group = self.env.ref(xmlid, raise_if_not_found=False)
             if group:
-                users |= group.users
-        return users.filtered(lambda user: user.active and not user.share)
+                groups |= group.sudo()
+
+        if not groups:
+            return self.env["res.users"]
+
+        users = self.env["res.users"].sudo().search([
+            ("groups_id", "in", groups.ids),
+            ("active", "=", True),
+            ("share", "=", False),
+        ])
+
+        return users
 
     def _request_return_admin_approval(self):
         self.ensure_one()
