@@ -44,12 +44,13 @@ class AccountMove(models.Model):
         self.ensure_one()
 
         original_invoice = self.reversed_entry_id
-        reference_date = (
-            original_invoice.invoice_date
-            or original_invoice.date
-            or self.invoice_date
-            or self.date
-        )
+        # reference_date = (
+        #     original_invoice.invoice_date
+        #     or original_invoice.date
+        #     or self.invoice_date
+        #     or self.date
+        # )
+        reference_date = original_invoice.invoice_date
         if reference_date:
             return reference_date
 
