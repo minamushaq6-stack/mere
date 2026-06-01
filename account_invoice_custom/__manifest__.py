@@ -15,6 +15,7 @@
         # "views/res_partner_views.xml",
         "views/sale_order_views.xml",
         # "reports/invoice_report.xml",
+        
     ],
     "installable": True,
     "application": False,

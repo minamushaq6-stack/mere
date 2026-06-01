@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- 1. Inherit the SearchBar component -->
+    <t t-inherit="web.SearchBar" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_searchview_input_container')]" position="after">
+            <button type="button" class="btn btn-sm btn-light ms-1" t-on-click="onCustomDateRangeClick" title="Select Date Range">
+                <i class="fa fa-calendar"/>
+            </button>
+        </xpath>
+    </t>
+
+    <!-- 2. Keep the Dialog Popup exactly the same -->
+    <t t-name="mandoub_custom.DateRangeDialog" owl="1">
+        <Dialog title="'Select Date Range'">
+            <div class="row g-3">
+                <div class="col-6">
+                    <label class="fw-bold form-label">From Date:</label>
+                    <input type="date" class="form-control" t-model="state.dateFrom"/>
+                </div>
+                <div class="col-6">
+                    <label class="fw-bold form-label">To Date:</label>
+                    <input type="date" class="form-control" t-model="state.dateTo"/>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="applyDateFilter">Apply Filter</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+
+</templates>

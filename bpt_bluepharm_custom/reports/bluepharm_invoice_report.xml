@@ -10,152 +10,173 @@
         <field name="print_report_name">'Invoice - %s' % (object.name)</field>
         <field name="binding_model_id" ref="account.model_account_move"/>
         <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="bpt_bluepharm_custom.paperformat_a4_edge_to_edge"/>
     </record>
 
     <template id="report_bluepharm_invoice_document">
-        <t t-call="web.basic_layout">
-            <div class="page" dir="rtl" style="font-family: 'Arial', sans-serif; font-size: 14px;">
-                
-                <div class="row align-items-center mb-4" style="border-bottom: 2px solid #e07a2a; padding-bottom: 10px;">
-                    <div class="col-4 text-center">
-                        <img t-if="o.company_id.logo" t-att-src="image_data_uri(o.company_id.logo)" style="max-height: 90px;" alt="Logo"/>
+        <!-- 1. Replaced basic_layout with a raw article div to destroy all default Odoo margins -->
+        <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
+            
+            <!-- 2. BACKGROUND: Changed to position: fixed. It now anchors to the literal paper edges and repeats on multi-page invoices -->
+            <img src="/bpt_bluepharm_custom/static/src/img/bluepharm_background.jpg" 
+                style="position: fixed; top: -2mm; left: -2mm; width: 250mm; height: 350mm; z-index: -1; margin: 0; padding: 0;" 
+                alt="Background"/>
+
+            
+            <!-- 1. Fetch the related Sale Order(s) through the invoice lines -->
+                <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
+                <!-- Grab the first sale order if it exists -->
+                <t t-set="sale_order" t-value="sale_orders and sale_orders[0] or False"/>
+
+            <!-- 3. CONTENT: Kept your relative positioning and padding -->
+            <div class="page" dir="rtl" style="font-family: 'Arial', sans-serif; font-size: 14px; position: relative; z-index: 1; padding: 15mm 5mm; padding-top: 220px;">
+                <div class="row mb-3">
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">الزبون:</strong> 
+                        <strong t-field="o.partner_id.name"/>
                     </div>
-                    <div class="col-8 text-end">
-                        <h1 style="color: #0b4e8a; font-weight: bold; margin-bottom: 0; margin-top: 0;">مكتب بلوفارم العلمي</h1>
-                        <h4 style="color: #666;">Bluepharm Scientific Bureau</h4>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">نوع الفاتورة:</strong> 
+                        <strong t-if="o.move_type == 'out_invoice'">فاتورة مبيعات</strong>
+                        <strong t-if="o.move_type == 'out_refund'">إشعار دائن (مردود)</strong>
+                    </div>
+
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">رقم الفاتورة:</strong> 
+                        <span t-field="o.name"/>
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">التاريخ:</strong> 
+                        <span t-field="o.invoice_date"/>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
+                        <!-- If a sale order is found, show the custom field, otherwise fallback to the invoice user -->
+                        <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
+                        <span t-else=""/>
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
+                        <!-- Print the scientific_broker if available, else print '-' -->
+                        <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
+                        <span t-else="">-</span> 
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">المحافظة:</strong> 
+                        <span t-field="o.partner_id.city"/>
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">المنطقة:</strong> 
+                        <span t-field="o.partner_id.street"/>
                     </div>
                 </div>
 
-                <div style="border: 1px solid #0b4e8a; border-radius: 8px; padding: 10px; margin-bottom: 20px;">
-                    <table style="width: 100%; border-collapse: collapse;">
+                <table class="table table-sm table-bordered text-center mt-3" style="border: 2px solid #0b4e8a; width: 100%; font-size: 13px;">
+                    <thead style="background-color: #a4ccef; color: white; display: table-header-group;">
                         <tr>
-                            <td style="padding: 5px; width: 10%;"><strong>السيد:</strong></td>
-                            <td style="padding: 5px; width: 40%; border-left: 1px solid #ddd;"><span t-field="o.partner_id.name"/></td>
-                            <td style="padding: 5px; width: 15%;"><strong>رقم الفاتورة:</strong></td>
-                            <td style="padding: 5px; width: 35%;"><span t-field="o.name"/></td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 5px;"><strong>نوع الفاتورة:</strong></td>
-                            <td style="padding: 5px; border-left: 1px solid #ddd;">فاتورة مبيعات</td>
-                            <td style="padding: 5px;"><strong>التاريخ:</strong></td>
-                            <td style="padding: 5px;"><span t-field="o.invoice_date"/></td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 5px;"><strong>المندوب التجاري:</strong></td>
-                            <td style="padding: 5px; border-left: 1px solid #ddd;">
-                                <span t-esc="o.invoice_user_id.name"/>
-                            </td>
-                            <td style="padding: 5px;"><strong>المندوب العلمي:</strong></td>
-                            <td style="padding: 5px;">
-                                <span>-</span>
-                            </td>
-                        </tr>
-                    </table>
-                </div>
-
-                <table class="table table-sm table-bordered text-center" style="border: 1px solid #0b4e8a; width: 100%;">
-                    <thead style="background-color: #0b4e8a; color: white; display: table-row-group;">
-                        <tr>
-                            <th class="align-middle">NO.<br/>ت</th>
-                            <th class="align-middle text-start">Item<br/>المادة</th>
-                            <th class="align-middle">Qty.<br/>الكمية</th>
-                            <th class="align-middle">Free<br/>بونص</th>
-                            <th class="align-middle">Price<br/>السعر</th>
-                            <th class="align-middle">Discount<br/>الخصم</th>
-                            <th class="align-middle">Amount<br/>المبلغ</th>
-                            <th class="align-middle">Batch No.<br/>رقم الوجبة</th>
-                            <th class="align-middle">Exp.<br/>النفاذ</th>
-                            <th class="align-middle">Company<br/>الشركة</th>
+                            <th class="align-middle"><strong>ت<br/>No.</strong></th>
+                            <!-- Increased width from 25% to 35% here to make the item column wider -->
+                            <th class="align-middle text-start" style="width: 35%;"><strong>المادة<br/>Item</strong></th>
+                            <th class="align-middle"><strong>الكمية<br/>Qty</strong></th>
+                            <th class="align-middle"><strong>بونص<br/>Free</strong></th>
+                            <th class="align-middle"><strong>السعر<br/>Price</strong></th>
+                            <th class="align-middle"><strong>الخصم<br/>Discount</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>السعر بعد الخصم<br/>Price After</strong></th>
+                            <th class="align-middle"><strong>المبلغ<br/>Amount</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>رقم الوجبة<br/>Batch No.</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>النفاذ<br/>Exp.</strong></th>
+                            <th class="align-middle"><strong>الشركة<br/>Company</strong></th>
                         </tr>
                     </thead>
-                    <tbody style="border: 1px solid #0b4e8a;">
+                    <tbody style="border: 2px solid #0b4e8a;">
                         <t t-set="line_count" t-value="0"/>
-                        <t t-foreach="o.invoice_line_ids" t-as="line">
+                        <t t-foreach="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
                             <t t-set="line_count" t-value="line_count + 1"/>
+                            <!-- Restored to original clean <tr> without forced heights -->
                             <tr>
                                 <td><span t-esc="line_count"/></td>
                                 <td class="text-start">
                                     <span t-field="line.product_id.name"/>
                                 </td>
                                 <td><span t-esc="int(line.quantity)"/></td>
-                                <td><span>0</span></td>
+                                <td><span>0</span></td> 
                                 <td><span t-field="line.price_unit" t-options='{"widget": "float", "precision": 2}'/></td>
                                 <td><span t-field="line.discount"/>%</td>
+                                <td>
+                                    <t t-set="price_after_disc" t-value="line.price_unit * (1 - (line.discount or 0.0) / 100.0)"/>
+                                    <span t-esc="price_after_disc" t-options='{"widget": "float", "precision": 2}'/>
+                                </td>
                                 <td><span t-field="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/></td>
-                                <td>-</td>
-                                <td>-</td>
+                                <td>-</td> 
+                                <td>-</td> 
                                 <td><span t-field="line.product_id.seller_ids[0].partner_id.name" t-if="line.product_id.seller_ids"/></td>
                             </tr>
                         </t>
                     </tbody>
                 </table>
 
-                <div class="row mt-4">
-                    <div class="col-7">
-                        <div style="border: 1px solid #ccc; padding: 10px; border-radius: 5px; min-height: 100px;">
-                            <strong>ملاحظات:</strong>
-                            <p t-field="o.narration"/>
-                        </div>
-                        <div class="mt-3">
-                            <strong>منظم الفاتورة:</strong> <span t-field="o.create_uid.name"/>
-                        </div>
-                    </div>
+                <!-- SPLIT TOTALS TABLES -->
+                <div class="row mt-4" style="page-break-inside: avoid;">
+                    
+                    <!-- Right Table (Under RTL, first col is on the right) -->
                     <div class="col-5">
-<table class="table table-sm table-bordered">
+                        <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
-                                <td style="background-color: #f8f9fa;"><strong>المجموع</strong></td>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المجموع</td>
                                 <td class="text-end"><span t-field="o.amount_untaxed"/></td>
                             </tr>
                             <tr>
-                                <td style="background-color: #f8f9fa;"><strong>الخصم</strong></td>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">الخصم</td>
                                 <td class="text-end">
                                     <span t-esc="o.amount_untaxed - o.amount_total" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
                             </tr>
-                            <tr style="border-bottom: 2px solid #0b4e8a;">
-                                <td style="background-color: #e07a2a; color: white;"><strong>المجموع بعد الخصم</strong></td>
-                                <td class="text-end text-success fw-bold">
+                            <tr>
+                                <td style="background-color: #0b4e8a; color: white;">المجموع بعد الخصم</td>
+                                <td class="text-end text-success" style="background-color: #e6f9e6;">
                                     <span t-field="o.amount_total"/>
-                                </td>
-                            </tr>
-                            
-                            <tr>
-                                <td style="background-color: #f8f9fa;"><strong>الواصل (المدفوع)</strong></td>
-                                <td class="text-end">
-                                    <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                                </td>
-                            </tr>
-                            
-                            <tr>
-                                <td style="background-color: #f8f9fa;"><strong>المتبقي من الفاتورة</strong></td>
-                                <td class="text-end text-danger fw-bold">
-                                    <span t-field="o.amount_residual"/>
-                                </td>
-                            </tr>
-
-                            <tr style="border-bottom: 2px solid #0b4e8a;">
-                                <td style="background-color: #e07a2a; color: white;"><strong>مديونية الزبون السابقة</strong></td>
-                                <td class="text-end text-success fw-bold">
-                                    <span t-field="o.partner_id.credit"/>
                                 </td>
                             </tr>
                         </table>
                     </div>
+
+                    <!-- Spacer -->
+                    <div class="col-2"></div>
+
+                    <!-- Left Table -->
+                    <div class="col-5">
+                        <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع / المردود</td>
+                                <td class="text-end">
+                                    <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">الصافي للدفع</td>
+                                <td class="text-end text-danger" style="background-color: #fce8e8; font-size: 16px;">
+                                    <span t-field="o.amount_residual"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
                 </div>
 
-                <div class="footer text-center" dir="rtl" style="border-top: 2px solid #e07a2a; padding-top: 10px; margin-top: 30px; font-size: 12px; color: #555;">
-                    <div class="row">
-                        <div class="col-6 text-start">
-                            <strong>مقر الشركة الرئيسي:</strong> بغداد - اليرموك
-                        </div>
-                        <div class="col-6 text-end">
-                            <strong>الهاتف:</strong> <span dir="ltr">00964 077 777777</span>
+                <!-- NOTES BOX (Moved below the totals tables) -->
+                <div class="row mt-3" style="page-break-inside: avoid;">
+                    <div class="col-12">
+                        <div style="border: 2px solid #0b4e8a; padding: 10px; border-radius: 8px; min-height: 80px; background-color: #fcfcfc;">
+                            <strong style="color: #0b4e8a;">ملاحظات:</strong>
+                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 0px;"/>
                         </div>
                     </div>
                 </div>
 
             </div>
-        </t>
+        </div>
     </template>
 
     <template id="report_bluepharm_invoice_template">
