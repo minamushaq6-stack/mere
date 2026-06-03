@@ -50,19 +50,20 @@
                         <span t-field="o.invoice_date"/>
                     </div>
                 </div>
-                <div class="row">
+                <div class="row mb-3">
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
-                        <!-- If a sale order is found, show the custom field, otherwise fallback to the invoice user -->
                         <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
                         <span t-else=""/>
                     </div>
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
-                        <!-- Print the scientific_broker if available, else print '-' -->
                         <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
                         <span t-else="">-</span> 
                     </div>
+                </div>
+
+                <div class="row">
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">المحافظة:</strong> 
                         <span t-field="o.partner_id.city"/>
@@ -149,7 +150,8 @@
                     <div class="col-5">
                         <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
-                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع / المردود</td>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع<br>المردود</td>
+
                                 <td class="text-end">
                                     <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
