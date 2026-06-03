@@ -150,7 +150,7 @@
                     <div class="col-5">
                         <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
-                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع<br>المردود</td>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع<br/>المردود</td>
 
                                 <td class="text-end">
                                     <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
