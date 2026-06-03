@@ -50,29 +50,29 @@
                         <span t-field="o.invoice_date"/>
                     </div>
                 </div>
-                <div class="row mb-3">
-                    <div class="col-3">
-                        <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
-                        <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
-                        <span t-else=""/>
-                    </div>
-                    <div class="col-3">
-                        <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
-                        <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
-                        <span t-else="">-</span> 
-                    </div>
-                </div>
 
-                <div class="row">
-                    <div class="col-3">
-                        <strong style="color: #0b4e8a;">المحافظة:</strong> 
-                        <span t-field="o.partner_id.city"/>
-                    </div>
-                    <div class="col-3">
-                        <strong style="color: #0b4e8a;">المنطقة:</strong> 
-                        <span t-field="o.partner_id.street"/>
-                    </div>
-                </div>
+                <table style="width: 100%; margin-bottom: 1rem; white-space: nowrap; border: none;">
+                    <tr>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
+                            <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
+                            <span t-else=""/>
+                        </td>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
+                            <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
+                            <span t-else="">-</span> 
+                        </td>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المحافظة:</strong> 
+                            <span t-field="o.partner_id.city"/>
+                        </td>
+                        <td>
+                            <strong style="color: #0b4e8a;">المنطقة:</strong> 
+                            <span t-field="o.partner_id.street"/>
+                        </td>
+                    </tr>
+                </table>
 
                 <table class="table table-sm table-bordered text-center mt-3" style="border: 2px solid #0b4e8a; width: 100%; font-size: 13px;">
                     <thead style="background-color: #a4ccef; color: white; display: table-header-group;">
@@ -150,12 +150,19 @@
                     <div class="col-5">
                         <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
-                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع<br/>المردود</td>
-
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع</td>
                                 <td class="text-end">
                                     <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
                             </tr>
+                            
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المردود</td>
+                                <td class="text-end">
+                                    <span t-esc="0.0" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+
                             <tr>
                                 <td style="background-color: #f0f4f8; color: #0b4e8a;">الصافي للدفع</td>
                                 <td class="text-end text-danger" style="background-color: #fce8e8; font-size: 16px;">
