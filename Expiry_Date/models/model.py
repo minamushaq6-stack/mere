@@ -57,7 +57,56 @@ class PurchaseOrderLine(models.Model):
 
         return price
 
- 
+class StockMove(models.Model):
+    _inherit = "stock.move"
+
+    sale_selected_lot_id = fields.Many2one(
+        comodel_name="stock.lot",
+        string="Selected Sale Lot",
+        copy=False,
+        check_company=True,
+        help="Lot/Serial selected from the Sale Order line.",
+    )
+
+    def _apply_sale_selected_lot_to_move_lines(self):
+        for move in self:
+            lot = move.sale_selected_lot_id
+
+            if not lot:
+                continue
+
+            if move.state in ("done", "cancel"):
+                continue
+
+            if move.product_id.tracking == "none":
+                continue
+
+            if lot.product_id != move.product_id:
+                continue
+
+            move_lines = move.move_line_ids.filtered(
+                lambda ml: ml.product_id == move.product_id
+                and ml.state not in ("done", "cancel")
+            )
+
+            if move_lines:
+                move_lines.write({
+                    "lot_id": lot.id,
+                })
+
+        return True
+
+    def _prepare_move_line_vals(self, *args, **kwargs):
+        vals = super()._prepare_move_line_vals(*args, **kwargs)
+
+        if (
+            self.sale_selected_lot_id
+            and self.product_id.tracking != "none"
+            and self.sale_selected_lot_id.product_id == self.product_id
+        ):
+            vals["lot_id"] = self.sale_selected_lot_id.id
+        return vals
+
 class StockMoveLine(models.Model):
     _inherit = 'stock.move.line'
 
