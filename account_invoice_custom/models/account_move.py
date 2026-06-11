@@ -76,3 +76,37 @@ class AccountMoveLine(models.Model):
                 "expiration_date": exp.strftime("%Y-%m-%d") if exp else "",
             })
         return result
+        
+        selected_lot_id = fields.Many2one(
+        "stock.lot",
+        string="Lot / Serial",
+        compute="_compute_selected_lot_info",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+
+    selected_lot_expiration_date = fields.Datetime(
+        string="Expiration Date",
+        compute="_compute_selected_lot_info",
+        store=True,
+        readonly=True,
+    )
+
+    @api.depends(
+        "sale_line_ids",
+        "sale_line_ids.selected_lot_id",
+        "sale_line_ids.selected_lot_expiration_date",
+    )
+    def _compute_selected_lot_info(self):
+        for line in self:
+            sale_line = line.sale_line_ids.filtered(
+                lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
+            )[:1]
+
+            if sale_line:
+                line.selected_lot_id = sale_line.selected_lot_id
+                line.selected_lot_expiration_date = sale_line.selected_lot_expiration_date
+            else:
+                line.selected_lot_id = False
+                line.selected_lot_expiration_date = False
