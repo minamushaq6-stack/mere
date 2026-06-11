@@ -110,8 +110,8 @@
                                     <span t-esc="price_after_disc" t-options='{"widget": "float", "precision": 2}'/>
                                 </td>
                                 <td><span t-field="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/></td>
-                                <td>-</td> 
-                                <td>-</td> 
+                                <td><span t-field="line.selected_lot_id"/>-</td> 
+                                <td><span t-field="line.selected_lot_expiration_date"/>-</td> 
                                 <td><span t-field="line.product_id.seller_ids[0].partner_id.name" t-if="line.product_id.seller_ids"/></td>
                             </tr>
                         </t>
