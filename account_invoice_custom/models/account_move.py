@@ -77,7 +77,7 @@ class AccountMoveLine(models.Model):
             })
         return result
         
-        selected_lot_id = fields.Many2one(
+    selected_lot_id = fields.Many2one(
         "stock.lot",
         string="Lot / Serial",
         compute="_compute_selected_lot_info",
