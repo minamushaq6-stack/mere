@@ -108,51 +108,6 @@ class AccountMoveLine(models.Model):
         index=True,
     )
 
-    line_refund_amount = fields.Float(
-        string="Refund Amount",
-        compute="_compute_line_refund_amount",
-        store=False,
-        readonly=True,
-        help="Computes the total refunded amount from posted credit notes related to the same SO/PO line."
-    )
-
-    @api.depends(
-        "purchase_line_id", 
-        "sale_line_ids", 
-        "move_id.move_type", 
-        "move_id.state"
-    )
-    def _compute_line_refund_amount(self):
-        for line in self:
-            refund_amount = 0.0
-            
-            # We only calculate this for standard invoices, not for the refunds themselves
-            if line.move_id.move_type in ('out_invoice', 'in_invoice', 'entry'):
-                # Base domain to find posted refund lines
-                domain = [
-                    ('move_id.move_type', 'in', ('out_refund', 'in_refund')),
-                    ('move_id.state', '=', 'posted'),
-                    ('id', '!=', line.id), # Exclude the line itself just in case
-                ]
-                
-                refund_lines = self.env['account.move.line']
-
-                # Check if it's related to a Purchase Order
-                if line.purchase_line_id:
-                    po_domain = domain + [('purchase_line_id', '=', line.purchase_line_id.id)]
-                    refund_lines = self.env['account.move.line'].search(po_domain)
-                    
-                # Check if it's related to a Sale Order
-                elif line.sale_line_ids:
-                    so_domain = domain + [('sale_line_ids', 'in', line.sale_line_ids.ids)]
-                    refund_lines = self.env['account.move.line'].search(so_domain)
-
-                # Sum the untaxed amount (price_subtotal) of the matched refund lines
-                if refund_lines:
-                    refund_amount = sum(refund_lines.mapped('price_subtotal'))
-                    
-            line.line_refund_amount = refund_amount
-
     def _compute_bonus_qty(self):
         for line in self:
             if line.purchase_line_id:
