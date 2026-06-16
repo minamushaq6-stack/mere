@@ -156,7 +156,7 @@
                             <tr>
                                 <td style="background-color: #f0f4f8; color: #0b4e8a;">المردود</td>
                                 <td class="text-end">
-                                    <span t-esc="0.0" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    <span t-esc="o.refund_amount" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
                             </tr>
 
