@@ -95,7 +95,7 @@
                                     <span t-field="line.product_id.name"/>
                                 </td>
                                 <td><span t-esc="int(line.quantity)"/></td>
-                                <td><span>0</span></td> 
+                                <td><span t-field="line.bonus_qty"/></td> 
                                 <td><span t-field="line.price_unit" t-options='{"widget": "float", "precision": 2}'/></td>
                                 <td><span t-field="line.discount"/>%</td>
                                 <td>
@@ -175,7 +175,11 @@
                     <div class="col-12">
                         <div style="border: 2px solid #0b4e8a; padding: 10px; border-radius: 8px; min-height: 80px; background-color: #fcfcfc;">
                             <strong style="color: #0b4e8a;">ملاحظات:</strong>
-                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 0px;"/>
+                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 5px;"/>
+                            <!-- Added Payment Term Clause -->
+                            <p style="margin-top: 5px; margin-bottom: 0px; font-weight: bold; color: #0b4e8a;">
+                                شروط السداد: 45 يوماً
+                            </p>
                         </div>
                     </div>
                 </div>

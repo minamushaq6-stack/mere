@@ -100,10 +100,33 @@ class AccountMoveLine(models.Model):
         readonly=True,
     )
 
+    bonus_qty = fields.Float(
+        string="BONUS",
+        compute="_compute_bonus_qty",
+        store=False,
+        readonly=True,
+        index=True,
+    )
+
+    def _compute_bonus_qty(self):
+        for line in self:
+            if line.purchase_line_id:
+                line.bonus_qty = line.bonus_qty
+            else:
+                sale_line = line.sale_line_ids.filtered(
+                    lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
+                )[:1]
+                if sale_line:
+                    line.bonus_qty = sale_line.free_qty
+                else:
+                    line.bonus_qty = 0
+            else:
+                line.bonus_qty = 0
+
     @api.depends(
         "sale_line_ids",
         "sale_line_ids.selected_lot_id",
-        "sale_line_ids.selected_lot_expiration_date",
+        "sale_line_ids.selected_lot_expiration_date"
     )
     def _compute_selected_lot_info(self):
         for line in self:
