@@ -85,6 +85,14 @@ class AccountMoveLine(models.Model):
         index=True,
     )
 
+    selected_lot_number = fields.Char(
+        string="Lot / Serial",
+        compute="_compute_selected_lot_info",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+
     selected_lot_expiration_date = fields.Datetime(
         string="Expiration Date",
         compute="_compute_selected_lot_info",
@@ -101,7 +109,8 @@ class AccountMoveLine(models.Model):
         for line in self:
             if line.purchase_line_id and (line.purchase_line_id.batch_ref or line.purchase_line_id.expiry_date):
                 line.selected_lot_expiration_date = line.purchase_line_id.expiry_date
-                line.selected_lot_id = line.purchase_line_id.batch_ref
+                line.selected_lot_number = line.purchase_line_id.batch_ref
+                line.selected_lot_id = False
             else:
                 sale_line = line.sale_line_ids.filtered(
                     lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
@@ -109,6 +118,9 @@ class AccountMoveLine(models.Model):
                 if sale_line:
                     line.selected_lot_id = sale_line.selected_lot_id
                     line.selected_lot_expiration_date = sale_line.selected_lot_expiration_date
+                    line.selected_lot_number = False
                 else:
                     line.selected_lot_id = False
                     line.selected_lot_expiration_date = False 
+                    line.selected_lot_number = False
+
