@@ -8,45 +8,6 @@ class AccountMove(models.Model):
         string="المندوب التجاري",
         tracking=True,
     )
-    
-    refund_amount = fields.Float(
-        string="Refund Amount",
-        compute="_compute_refund_amount",
-        store=False,
-        readonly=True,
-    )
-
-    @api.depends(
-        "invoice_line_ids.sale_line_ids.order_id.invoice_ids.state",
-        "invoice_line_ids.sale_line_ids.order_id.invoice_ids.amount_total",
-        "invoice_line_ids.purchase_line_id.order_id.invoice_ids.state",
-        "invoice_line_ids.purchase_line_id.order_id.invoice_ids.amount_total"
-    )
-    def _compute_refund_amount(self):
-        for move in self:
-            total_refund = 0.0
-
-            # 1. Check for related Purchase Orders
-            purchase_lines = move.invoice_line_ids.mapped('purchase_line_id')
-            if purchase_lines:
-                purchase_orders = purchase_lines.mapped('order_id')
-                # Find posted vendor credit notes linked to the POs
-                in_refunds = purchase_orders.mapped('invoice_ids').filtered(
-                    lambda m: m.move_type == 'in_refund' and m.state == 'posted'
-                )
-                total_refund += sum(in_refunds.mapped('amount_total'))
-
-            # 2. Check for related Sale Orders
-            sale_lines = move.invoice_line_ids.mapped('sale_line_ids')
-            if sale_lines:
-                sale_orders = sale_lines.mapped('order_id')
-                # Find posted customer credit notes linked to the SOs
-                out_refunds = sale_orders.mapped('invoice_ids').filtered(
-                    lambda m: m.move_type == 'out_refund' and m.state == 'posted'
-                )
-                total_refund += sum(out_refunds.mapped('amount_total'))
-
-            move.refund_amount = total_refund
 
 
 class SaleOrderLine(models.Model):
@@ -146,6 +107,51 @@ class AccountMoveLine(models.Model):
         readonly=True,
         index=True,
     )
+
+    line_refund_amount = fields.Float(
+        string="Refund Amount",
+        compute="_compute_line_refund_amount",
+        store=False,
+        readonly=True,
+        help="Computes the total refunded amount from posted credit notes related to the same SO/PO line."
+    )
+
+    @api.depends(
+        "purchase_line_id", 
+        "sale_line_ids", 
+        "move_id.move_type", 
+        "move_id.state"
+    )
+    def _compute_line_refund_amount(self):
+        for line in self:
+            refund_amount = 0.0
+            
+            # We only calculate this for standard invoices, not for the refunds themselves
+            if line.move_id.move_type in ('out_invoice', 'in_invoice', 'entry'):
+                # Base domain to find posted refund lines
+                domain = [
+                    ('move_id.move_type', 'in', ('out_refund', 'in_refund')),
+                    ('move_id.state', '=', 'posted'),
+                    ('id', '!=', line.id), # Exclude the line itself just in case
+                ]
+                
+                refund_lines = self.env['account.move.line']
+
+                # Check if it's related to a Purchase Order
+                if line.purchase_line_id:
+                    po_domain = domain + [('purchase_line_id', '=', line.purchase_line_id.id)]
+                    refund_lines = self.env['account.move.line'].search(po_domain)
+                    
+                # Check if it's related to a Sale Order
+                elif line.sale_line_ids:
+                    so_domain = domain + [('sale_line_ids', 'in', line.sale_line_ids.ids)]
+                    refund_lines = self.env['account.move.line'].search(so_domain)
+
+                # Sum the untaxed amount (price_subtotal) of the matched refund lines
+                if refund_lines:
+                    refund_amount = sum(refund_lines.mapped('price_subtotal'))
+                    
+            line.line_refund_amount = refund_amount
 
     def _compute_bonus_qty(self):
         for line in self:
