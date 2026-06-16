@@ -156,9 +156,8 @@
                             <tr>
                                 <td style="background-color: #f0f4f8; color: #0b4e8a;">المردود</td>
                                 <td class="text-end">
-                                    <t t-set="refund_amount" t-value="sum(o.env['account.move'].search([('reversed_entry_id', '=', o.id), ('state', '=', 'posted'), ('move_type', '=', 'out_refund')]).mapped('amount_total'))"/>
-                                    
-                                    <span t-esc="refund_amount" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    <span t-esc="o.amount_total if o.move_type in ['out_refund', 'in_refund'] else 0.0" 
+                                        t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
                             </tr>
 
