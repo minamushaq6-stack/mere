@@ -111,7 +111,7 @@ class AccountMoveLine(models.Model):
     def _compute_bonus_qty(self):
         for line in self:
             if line.purchase_line_id:
-                line.bonus_qty = line.bonus_qty
+                line.bonus_qty = purchase_line_id.bonus_qty
             else:
                 sale_line = line.sale_line_ids.filtered(
                     lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
