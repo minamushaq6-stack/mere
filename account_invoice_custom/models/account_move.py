@@ -93,30 +93,22 @@ class AccountMoveLine(models.Model):
     )
 
     @api.depends(
+        "sale_line_ids",
         "sale_line_ids.selected_lot_id",
         "sale_line_ids.selected_lot_expiration_date",
-        "purchase_line_id.batch_ref",
-        "purchase_line_id.expiry_date",
     )
     def _compute_selected_lot_info(self):
         for line in self:
-            # 1. Prioritize Purchase Line data if it exists
             if line.purchase_line_id and (line.purchase_line_id.batch_ref or line.purchase_line_id.expiry_date):
                 line.selected_lot_expiration_date = line.purchase_line_id.expiry_date
-                line.batch_ref = line.purchase_line_id.batch_ref
-                line.selected_lot_id = False  # Clear sale-specific Many2one field if applicable
-                
-            # 2. Fallback to Sale Line data
+                line.selected_lot_id = line.purchase_line_id.batch_ref
             else:
                 sale_line = line.sale_line_ids.filtered(
                     lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
                 )[:1]
-
                 if sale_line:
                     line.selected_lot_id = sale_line.selected_lot_id
                     line.selected_lot_expiration_date = sale_line.selected_lot_expiration_date
-                    line.batch_ref = False  # Clear purchase-specific Char field
                 else:
                     line.selected_lot_id = False
-                    line.selected_lot_expiration_date = False
-                    line.batch_ref = False
+                    line.selected_lot_expiration_date = False 
