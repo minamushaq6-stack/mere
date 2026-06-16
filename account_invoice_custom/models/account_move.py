@@ -120,8 +120,6 @@ class AccountMoveLine(models.Model):
                     line.bonus_qty = sale_line.free_qty
                 else:
                     line.bonus_qty = 0
-            else:
-                line.bonus_qty = 0
 
     @api.depends(
         "sale_line_ids",
