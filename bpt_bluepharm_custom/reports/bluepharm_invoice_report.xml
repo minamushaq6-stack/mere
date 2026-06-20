@@ -20,7 +20,6 @@
                 style="position: fixed; top: -2mm; left: -2mm; width: 250mm; height: 350mm; z-index: -1; margin: 0; padding: 0;" 
                 alt="Background"/>
 
-            
             <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
                 <t t-set="sale_order" t-value="sale_orders and sale_orders[0] or False"/>
 
@@ -113,16 +112,10 @@
                                     -
                                 </td>
                                 <td><span t-field="line.selected_lot_expiration_date" t-options='{"widget": "date", "format": "yyyy-MM-dd"}'/>-</td> 
-                                <td><span t-field="line.product_id.seller_ids[0].partner_id.name" t-if="line.product_id.seller_ids"/></td>
-                                <td><span t-field="line.selected_lot_id"/>-</td> 
-                                <td><span t-field="line.selected_lot_expiration_date"/>-</td> 
-                                <td>    <!-- Vendor Bill -->
-                                    <span
+                                <td>    <span
                                         t-if="line.move_id.move_type in ('in_invoice', 'in_refund') and line.product_id.seller_ids"
                                         t-field="line.product_id.seller_ids[0].partner_id.name"
                                     />
-                                
-                                    <!-- Customer Invoice -->
                                     <span
                                         t-elif="line.move_id.move_type in ('out_invoice', 'out_refund')"
                                         t-field="line.move_id.company_id.name"
@@ -191,7 +184,6 @@
                         <div style="border: 2px solid #0b4e8a; padding: 10px; border-radius: 8px; min-height: 80px; background-color: #fcfcfc;">
                             <strong style="color: #0b4e8a;">ملاحظات:</strong>
                             <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 5px;"/>
-                            <!-- Added Payment Term Clause -->
                             <p style="margin-top: 5px; margin-bottom: 0px; font-weight: bold; color: #0b4e8a;">
                                 شروط السداد: 45 يوماً
                             </p>
