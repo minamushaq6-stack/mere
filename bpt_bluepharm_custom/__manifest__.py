@@ -11,6 +11,7 @@
         'views/sale_report_views.xml',
         'views/account_payment_views.xml',
         'views/paper_format.xml',
+
         'views/stock_picking_wizard_views.xml',
         'reports/sale_analysis_report.xml',
         'reports/bluepharm_invoice_report.xml',

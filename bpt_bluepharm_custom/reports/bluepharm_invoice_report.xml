@@ -14,21 +14,16 @@
     </record>
 
     <template id="report_bluepharm_invoice_document">
-        <!-- 1. Replaced basic_layout with a raw article div to destroy all default Odoo margins -->
         <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
             
-            <!-- 2. BACKGROUND: Changed to position: fixed. It now anchors to the literal paper edges and repeats on multi-page invoices -->
             <img src="/bpt_bluepharm_custom/static/src/img/bluepharm_background.jpg" 
                 style="position: fixed; top: -2mm; left: -2mm; width: 250mm; height: 350mm; z-index: -1; margin: 0; padding: 0;" 
                 alt="Background"/>
 
             
-            <!-- 1. Fetch the related Sale Order(s) through the invoice lines -->
-                <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
-                <!-- Grab the first sale order if it exists -->
+            <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
                 <t t-set="sale_order" t-value="sale_orders and sale_orders[0] or False"/>
 
-            <!-- 3. CONTENT: Kept your relative positioning and padding -->
             <div class="page" dir="rtl" style="font-family: 'Arial', sans-serif; font-size: 14px; position: relative; z-index: 1; padding: 15mm 5mm; padding-top: 220px;">
                 <div class="row mb-3">
                     <div class="col-3">
@@ -47,7 +42,7 @@
                     </div>
                     <div class="col-3">
                         <strong style="color: #0b4e8a;">التاريخ:</strong> 
-                        <span t-field="o.invoice_date"/>
+                        <span t-field="o.invoice_date" t-options='{"widget": "date", "format": "yyyy-MM-dd"}'/>
                     </div>
                 </div>
 
@@ -78,7 +73,6 @@
                     <thead style="background-color: #a4ccef; color: white; display: table-header-group;">
                         <tr>
                             <th class="align-middle"><strong>ت<br/>No.</strong></th>
-                            <!-- Increased width from 25% to 35% here to make the item column wider -->
                             <th class="align-middle text-start" style="width: 35%;"><strong>المادة<br/>Item</strong></th>
                             <th class="align-middle"><strong>الكمية<br/>Qty</strong></th>
                             <th class="align-middle"><strong>بونص<br/>Free</strong></th>
@@ -95,14 +89,13 @@
                         <t t-set="line_count" t-value="0"/>
                         <t t-foreach="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
                             <t t-set="line_count" t-value="line_count + 1"/>
-                            <!-- Restored to original clean <tr> without forced heights -->
                             <tr>
                                 <td><span t-esc="line_count"/></td>
                                 <td class="text-start">
                                     <span t-field="line.product_id.name"/>
                                 </td>
                                 <td><span t-esc="int(line.quantity)"/></td>
-                                <td><span>0</span></td> 
+                                <td><span t-field="line.bonus_qty"/></td> 
                                 <td><span t-field="line.price_unit" t-options='{"widget": "float", "precision": 2}'/></td>
                                 <td><span t-field="line.discount"/>%</td>
                                 <td>
@@ -110,6 +103,17 @@
                                     <span t-esc="price_after_disc" t-options='{"widget": "float", "precision": 2}'/>
                                 </td>
                                 <td><span t-field="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/></td>
+                                <td>
+                                    <t t-if="line.selected_lot_id">
+                                        <span t-field="line.selected_lot_id"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span t-field="line.selected_lot_number"/>
+                                    </t>
+                                    -
+                                </td>
+                                <td><span t-field="line.selected_lot_expiration_date" t-options='{"widget": "date", "format": "yyyy-MM-dd"}'/>-</td> 
+                                <td><span t-field="line.product_id.seller_ids[0].partner_id.name" t-if="line.product_id.seller_ids"/></td>
                                 <td><span t-field="line.selected_lot_id"/>-</td> 
                                 <td><span t-field="line.selected_lot_expiration_date"/>-</td> 
                                 <td>    <!-- Vendor Bill -->
@@ -129,10 +133,8 @@
                     </tbody>
                 </table>
 
-                <!-- SPLIT TOTALS TABLES -->
                 <div class="row mt-4" style="page-break-inside: avoid;">
                     
-                    <!-- Right Table (Under RTL, first col is on the right) -->
                     <div class="col-5">
                         <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
@@ -154,10 +156,8 @@
                         </table>
                     </div>
 
-                    <!-- Spacer -->
                     <div class="col-2"></div>
 
-                    <!-- Left Table -->
                     <div class="col-5">
                         <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
                             <tr>
@@ -170,7 +170,8 @@
                             <tr>
                                 <td style="background-color: #f0f4f8; color: #0b4e8a;">المردود</td>
                                 <td class="text-end">
-                                    <span t-esc="0.0" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    <span t-esc="o.amount_total if o.move_type in ['out_refund', 'in_refund'] else 0.0" 
+                                        t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                 </td>
                             </tr>
 
@@ -185,12 +186,15 @@
 
                 </div>
 
-                <!-- NOTES BOX (Moved below the totals tables) -->
                 <div class="row mt-3" style="page-break-inside: avoid;">
                     <div class="col-12">
                         <div style="border: 2px solid #0b4e8a; padding: 10px; border-radius: 8px; min-height: 80px; background-color: #fcfcfc;">
                             <strong style="color: #0b4e8a;">ملاحظات:</strong>
-                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 0px;"/>
+                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 5px;"/>
+                            <!-- Added Payment Term Clause -->
+                            <p style="margin-top: 5px; margin-bottom: 0px; font-weight: bold; color: #0b4e8a;">
+                                شروط السداد: 45 يوماً
+                            </p>
                         </div>
                     </div>
                 </div>

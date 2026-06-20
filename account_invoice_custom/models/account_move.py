@@ -85,6 +85,14 @@ class AccountMoveLine(models.Model):
         index=True,
     )
 
+    selected_lot_number = fields.Char(
+        string="Lot / Serial",
+        compute="_compute_selected_lot_info",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+
     selected_lot_expiration_date = fields.Datetime(
         string="Expiration Date",
         compute="_compute_selected_lot_info",
@@ -92,20 +100,48 @@ class AccountMoveLine(models.Model):
         readonly=True,
     )
 
+    bonus_qty = fields.Float(
+        string="BONUS",
+        compute="_compute_bonus_qty",
+        store=False,
+        readonly=True,
+        index=True,
+    )
+
+    def _compute_bonus_qty(self):
+        for line in self:
+            if line.purchase_line_id:
+                line.bonus_qty = line.purchase_line_id.bonus_qty
+            else:
+                sale_line = line.sale_line_ids.filtered(
+                    lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
+                )[:1]
+                if sale_line:
+                    line.bonus_qty = sale_line.free_qty
+                else:
+                    line.bonus_qty = 0
+
     @api.depends(
         "sale_line_ids",
         "sale_line_ids.selected_lot_id",
-        "sale_line_ids.selected_lot_expiration_date",
+        "sale_line_ids.selected_lot_expiration_date"
     )
     def _compute_selected_lot_info(self):
         for line in self:
-            sale_line = line.sale_line_ids.filtered(
-                lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
-            )[:1]
-
-            if sale_line:
-                line.selected_lot_id = sale_line.selected_lot_id
-                line.selected_lot_expiration_date = sale_line.selected_lot_expiration_date
-            else:
+            if line.purchase_line_id and (line.purchase_line_id.batch_ref or line.purchase_line_id.expiry_date):
+                line.selected_lot_expiration_date = line.purchase_line_id.expiry_date
+                line.selected_lot_number = line.purchase_line_id.batch_ref
                 line.selected_lot_id = False
-                line.selected_lot_expiration_date = False
+            else:
+                sale_line = line.sale_line_ids.filtered(
+                    lambda sol: sol.selected_lot_id or sol.selected_lot_expiration_date
+                )[:1]
+                if sale_line:
+                    line.selected_lot_id = sale_line.selected_lot_id
+                    line.selected_lot_expiration_date = sale_line.selected_lot_expiration_date
+                    line.selected_lot_number = False
+                else:
+                    line.selected_lot_id = False
+                    line.selected_lot_expiration_date = False 
+                    line.selected_lot_number = False
+

@@ -12,13 +12,7 @@
             <!-- 1. Add to the standard text search fields -->
             <!-- Positioning it after the partner_id (Customer/Vendor) field -->
             <xpath expr="//field[@name='partner_id']" position="after">
-                <field name="mandoub_employee_id" string="المندوب"/>
-            </xpath>
-
-            <!-- 2. Add to the 'Group By' dropdown menu -->
-            <!-- Positioning it after the Customer/Vendor group by option -->
-            <xpath expr="//filter[@name='partner']" position="after">
-                <filter string="المندوب" name="group_by_mandoub" context="{'group_by': 'mandoub_employee_id'}"/>
+                <field name="mandoub_employee_id" />
             </xpath>
 
         </field>
