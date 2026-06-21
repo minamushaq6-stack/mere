@@ -6,6 +6,12 @@ Odoo 19 addon.
 
 Adds fixed discount amount per sale order line.
 
+The sale order line grid shows these fields directly beside `Disc.%`:
+
+- Fixed Disc.
+- Disc. Amount
+- Applied Disc.
+
 Example:
 
 - Unit Price: 100,000
@@ -19,12 +25,12 @@ The module calculates:
 
 Odoo continues using the normal discount percentage internally, so subtotal, taxes, total, and invoice creation work normally.
 
-## Install
+## Install / Upgrade
 
 1. Copy `sale_fixed_line_discount` into your custom addons path.
 2. Restart Odoo.
-3. Update Apps List.
-4. Install `Sale Fixed Line Discount`.
+3. Upgrade the module `Sale Fixed Line Discount`.
+4. Hard refresh the browser.
 
 ## Notes
 

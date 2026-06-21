@@ -2,7 +2,7 @@
 
 {
     "name": "Sale Fixed Line Discount",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Sales/Sales",
     "summary": "Fixed discount amount per sale order line",
     "description": """

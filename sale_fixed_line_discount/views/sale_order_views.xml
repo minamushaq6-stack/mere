@@ -7,20 +7,23 @@
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
 
-            <!-- Add fixed discount fields near the normal Discount field in order lines -->
-            <xpath expr="//field[@name='order_line']//field[@name='discount']" position="before">
-                <field name="fixed_discount_enabled" optional="show"/>
-                <field name="fixed_discount_amount" optional="show"/>
-                <field name="fixed_discount_applied_amount" optional="hide"/>
+            <!-- 
+                Force the fields to show in the sale order line grid directly after Disc.%.
+                Do NOT use optional="show" here because in some Odoo list views it can still be hidden.
+            -->
+            <xpath expr="//field[@name='order_line']//list//field[@name='discount']" position="after">
+                <field name="fixed_discount_enabled" string="Fixed Disc."/>
+                <field name="fixed_discount_amount" string="Disc. Amount"/>
+                <field name="fixed_discount_applied_amount" string="Applied Disc."/>
             </xpath>
 
-            <!-- Normal Odoo discount percentage becomes readonly when fixed discount is enabled -->
-            <xpath expr="//field[@name='order_line']//field[@name='discount']" position="attributes">
+            <!-- Normal percentage discount becomes readonly when fixed discount is enabled -->
+            <xpath expr="//field[@name='order_line']//list//field[@name='discount']" position="attributes">
                 <attribute name="readonly">fixed_discount_enabled</attribute>
             </xpath>
 
             <!-- Sale order line popup/form -->
-            <xpath expr="//field[@name='order_line']//form//field[@name='discount']" position="before">
+            <xpath expr="//field[@name='order_line']//form//field[@name='discount']" position="after">
                 <field name="fixed_discount_enabled"/>
                 <field name="fixed_discount_amount" invisible="not fixed_discount_enabled"/>
                 <field name="fixed_discount_base_amount" invisible="not fixed_discount_enabled"/>
