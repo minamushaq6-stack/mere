@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_order_form_fixed_line_discount" model="ir.ui.view">
+        <field name="name">sale.order.form.fixed.line.discount</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+
+            <!-- Add fixed discount fields near the normal Discount field in order lines -->
+            <xpath expr="//field[@name='order_line']//field[@name='discount']" position="before">
+                <field name="fixed_discount_enabled" optional="show"/>
+                <field name="fixed_discount_amount" optional="show"/>
+                <field name="fixed_discount_applied_amount" optional="hide"/>
+            </xpath>
+
+            <!-- Normal Odoo discount percentage becomes readonly when fixed discount is enabled -->
+            <xpath expr="//field[@name='order_line']//field[@name='discount']" position="attributes">
+                <attribute name="readonly">fixed_discount_enabled</attribute>
+            </xpath>
+
+            <!-- Sale order line popup/form -->
+            <xpath expr="//field[@name='order_line']//form//field[@name='discount']" position="before">
+                <field name="fixed_discount_enabled"/>
+                <field name="fixed_discount_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_base_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_applied_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_note" invisible="not fixed_discount_enabled"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>
