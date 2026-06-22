@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_order_form_fixed_line_discount" model="ir.ui.view">
+        <field name="name">sale.order.form.fixed.line.discount</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+
+            <!-- 
+                Force the fields to show in the sale order line grid directly after Disc.%.
+                Do NOT use optional="show" here because in some Odoo list views it can still be hidden.
+            -->
+            <xpath expr="//field[@name='order_line']//list//field[@name='discount']" position="after">
+                <field name="fixed_discount_enabled" string="Fixed Disc."/>
+                <field name="fixed_discount_amount" string="Disc. Amount"/>
+                <field name="fixed_discount_applied_amount" string="Applied Disc."/>
+            </xpath>
+
+            <!-- Normal percentage discount becomes readonly when fixed discount is enabled -->
+            <xpath expr="//field[@name='order_line']//list//field[@name='discount']" position="attributes">
+                <attribute name="readonly">fixed_discount_enabled</attribute>
+            </xpath>
+
+            <!-- Sale order line popup/form -->
+            <xpath expr="//field[@name='order_line']//form//field[@name='discount']" position="after">
+                <field name="fixed_discount_enabled"/>
+                <field name="fixed_discount_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_base_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_applied_amount" invisible="not fixed_discount_enabled"/>
+                <field name="fixed_discount_note" invisible="not fixed_discount_enabled"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>
