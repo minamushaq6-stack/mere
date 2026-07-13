@@ -3,12 +3,13 @@
     'version': '1.0',
     'category': 'Sales',
     'summary': 'BPT BLUEPHARM CUSTOM',
-    'depends': ['purchase', 'account', 'sale', 'hr', 'sale_stock', 'Expiry_Date'],
+    'depends': ['purchase_stock', 'account', 'sale', 'hr', 'sale_stock', 'Expiry_Date'],
     'data': [
         'security/ir.model.access.csv',
         'views/customer_invoice_views.xml',
         'views/sale_order_views.xml',
         'views/sale_report_views.xml',
+        'views/stock_picking_views.xml',
         'views/account_payment_views.xml',
         'views/paper_format.xml',
 
