@@ -6,7 +6,7 @@
         <!-- The standard external ID for the invoice list view -->
         <field name="inherit_id" ref="account.view_invoice_tree"/>
         <field name="arch" type="xml">
-            
+
             <!-- Locate an existing field to position your new field -->
             <xpath expr="//field[@name='invoice_partner_display_name']" position="after">
                 <!-- optional="show" allows users to toggle the field from the UI's three-dot menu -->
@@ -20,7 +20,7 @@
             <xpath expr="//field[@name='amount_total_in_currency_signed']" position="after">
                 <field name="bpt_amount_paid"/>
             </xpath>
-            
+
         </field>
     </record>
 
@@ -31,10 +31,10 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='invoice_origin']" position="after">
                 <field name="commercial_broker"
-                       readonly="state != 'draft'"
+                       readonly="1"
                        invisible="move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
                 <field name="science_broker"
-                       readonly="state != 'draft'"
+                       readonly="1"
                        invisible="move_type not in ('out_invoice', 'out_refund', 'out_receipt')"/>
             </xpath>
         </field>
