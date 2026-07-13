@@ -5,10 +5,12 @@
         <field name="model">stock.picking</field>
         <field name="inherit_id" ref="stock.view_picking_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='partner_id']" position="after">
+            <xpath expr="//field[@name='move_ids_without_package']" position="after">
                 <field name="purchase_note"
                        widget="html"
+                       nolabel="1"
                        readonly="1"
+                       class="fst-italic"
                        invisible="picking_type_code != 'incoming' or not purchase_note"/>
             </xpath>
         </field>

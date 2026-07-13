@@ -24,9 +24,10 @@ class StockPicking(models.Model):
             line_notes = []
             for line in picking.purchase_id.order_line:
                 if line.display_type == "line_note" and line.name:
-                    line_notes.append(
-                        line_separator.join(escape(part) for part in line.name.splitlines())
+                    formatted_note = line_separator.join(
+                        escape(part) for part in line.name.splitlines()
                     )
+                    line_notes.append(Markup("<em>") + formatted_note + Markup("</em>"))
 
             if line_notes:
                 picking.purchase_note = note_separator.join(line_notes)
