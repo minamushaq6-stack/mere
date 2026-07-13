@@ -6,7 +6,7 @@ class StockPicking(models.Model):
 
     purchase_note = fields.Html(
         string="PO Note",
-        related="purchase_id.notes",
+        related="purchase_id.note",
         readonly=True,
     )
 
