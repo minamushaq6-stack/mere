@@ -1,7 +1,38 @@
-from odoo import models
+from markupsafe import Markup, escape
+
+from odoo import api, fields, models
+
 
 class StockPicking(models.Model):
     _inherit = 'stock.picking'
+
+    purchase_note = fields.Html(
+        string="PO Notes",
+        compute="_compute_purchase_note",
+        readonly=True,
+    )
+
+    @api.depends(
+        "purchase_id.note",
+        "purchase_id.order_line.display_type",
+        "purchase_id.order_line.name",
+    )
+    def _compute_purchase_note(self):
+        line_separator = Markup("<br/>")
+        note_separator = Markup("<br/><br/>")
+        for picking in self:
+            line_notes = []
+            for line in picking.purchase_id.order_line:
+                if line.display_type == "line_note" and line.name:
+                    formatted_note = line_separator.join(
+                        escape(part) for part in line.name.splitlines()
+                    )
+                    line_notes.append(Markup("<em>") + formatted_note + Markup("</em>"))
+
+            if line_notes:
+                picking.purchase_note = note_separator.join(line_notes)
+            else:
+                picking.purchase_note = picking.purchase_id.note or False
 
     def action_open_attachment_validate_wizard(self):
         self.ensure_one()

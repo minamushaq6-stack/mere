@@ -49,12 +49,14 @@
                     <tr>
                         <td style="padding-left: 15px;">
                             <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
-                            <span t-if="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
+                            <span t-if="o.commercial_broker" t-field="o.commercial_broker"/>
+                            <span t-elif="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
                             <span t-else=""/>
                         </td>
                         <td style="padding-left: 15px;">
                             <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
-                            <span t-if="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
+                            <span t-if="o.science_broker" t-field="o.science_broker"/>
+                            <span t-elif="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
                             <span t-else="">-</span> 
                         </td>
                         <td style="padding-left: 15px;">
