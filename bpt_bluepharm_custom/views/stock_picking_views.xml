@@ -12,6 +12,12 @@
                        readonly="1"
                        class="fst-italic"
                        invisible="picking_type_code != 'incoming' or not purchase_note"/>
+                <field name="sale_note"
+                       widget="html"
+                       nolabel="1"
+                       readonly="1"
+                       class="fst-italic"
+                       invisible="picking_type_code != 'outgoing' or not sale_note"/>
             </xpath>
         </field>
     </record>

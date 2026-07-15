@@ -101,6 +101,17 @@ from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
 
 
+def _get_selected_lot_standard_price(product, lot, company):
+    product = product.with_company(company)
+    lot = lot.with_company(company)
+    cost = lot.standard_price
+
+    if not product.lot_valuated and not cost:
+        cost = product.standard_price
+
+    return cost
+
+
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
@@ -130,6 +141,58 @@ class SaleOrderLine(models.Model):
         compute="_compute_selected_lot_available_qty",
         readonly=True,
     )
+    selected_lot_cost = fields.Float(
+        string="Lot Cost",
+        compute="_compute_selected_lot_cost",
+        readonly=True,
+        store=True,
+        min_display_digits="Product Price",
+        groups="base.group_user",
+    )
+
+    @api.depends("product_id", "product_uom_id", "company_id", "currency_id", "selected_lot_id", "selected_lot_id.standard_price")
+    def _compute_purchase_price(self):
+        super()._compute_purchase_price()
+        for line in self.filtered("selected_lot_id"):
+            line.purchase_price = line._get_selected_lot_sale_cost()
+
+    @api.depends("product_id", "product_uom_id", "company_id", "currency_id", "selected_lot_id", "selected_lot_id.standard_price")
+    def _compute_selected_lot_cost(self):
+        for line in self:
+            line.selected_lot_cost = line._get_selected_lot_sale_cost() if line.selected_lot_id else 0.0
+
+    def _get_selected_lot_sale_cost(self):
+        self.ensure_one()
+        if not self.product_id or not self.selected_lot_id:
+            return 0.0
+
+        line = self.with_company(self.company_id)
+        cost = line._get_selected_lot_unit_cost()
+
+        if line.product_id.uom_id and line.product_uom_id:
+            cost = line.product_id.uom_id._compute_price(cost, line.product_uom_id)
+
+        return line._convert_to_sol_currency(cost, line.product_id.cost_currency_id)
+
+    def _get_selected_lot_unit_cost(self):
+        self.ensure_one()
+        if not self.product_id or not self.selected_lot_id:
+            return 0.0
+
+        return _get_selected_lot_standard_price(self.product_id, self.selected_lot_id, self.company_id)
+
+    def _get_weighted_selected_lot_unit_cost(self):
+        total_qty = 0.0
+        total_value = 0.0
+
+        for line in self.filtered("selected_lot_id"):
+            line = line.with_company(line.company_id)
+            qty = line.qty_delivered or line.qty_invoiced or line.product_uom_qty or 1.0
+            qty = line.product_uom_id._compute_quantity(qty, line.product_id.uom_id)
+            total_qty += qty
+            total_value += line._get_selected_lot_unit_cost() * qty
+
+        return total_value / total_qty if total_qty else 0.0
 
     @api.depends(
         "product_id",
@@ -224,6 +287,11 @@ class SaleOrderLine(models.Model):
 
             if line.available_lot_ids and line.selected_lot_id not in line.available_lot_ids:
                 line.selected_lot_id = False
+
+    @api.onchange("selected_lot_id", "product_uom_id")
+    def _onchange_selected_lot_id_update_cost(self):
+        for line in self.filtered("selected_lot_id"):
+            line.purchase_price = line._get_selected_lot_sale_cost()
 
     def _validate_selected_lot_before_confirm(self):
         Quant = self.env["stock.quant"].sudo()

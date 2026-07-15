@@ -51,6 +51,34 @@ class SaleOrderLine(models.Model):
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
+    def _get_cogs_value(self):
+        self.ensure_one()
+        lot_price_unit = self._get_selected_lot_cogs_price_unit()
+        if lot_price_unit is not None:
+            return lot_price_unit
+        return super()._get_cogs_value()
+
+    def _get_selected_lot_cogs_price_unit(self):
+        self.ensure_one()
+        if not self.product_id:
+            return None
+
+        moves = self._get_stock_moves().filtered(
+            lambda move: move.state == "done"
+            and move.sale_selected_lot_id
+            and move.product_id == self.product_id
+        )
+        if moves:
+            return moves._get_cogs_price_unit()
+
+        sale_lines = self.sale_line_ids.filtered(
+            lambda line: line.selected_lot_id and line.product_id == self.product_id
+        )
+        if sale_lines:
+            return sale_lines._get_weighted_selected_lot_unit_cost()
+
+        return None
+
     def _get_delivered_lot_info(self):
         """Batch number + expiration date from the outgoing stock move lines
         that were delivered against this invoice line's sale lines. Unique per lot.

@@ -6,7 +6,7 @@
     "license": "LGPL-3",
     "author": "Mustafa Thaeer",
     "website": "https://github.com/mustafa327",
-    "depends": ["purchase", "stock", "sale"],
+    "depends": ["analytic", "purchase", "stock", "stock_account", "sale"],
     "data": [
         "views/view.xml",
     ],
