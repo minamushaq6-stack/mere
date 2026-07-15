@@ -1,6 +1,17 @@
 from odoo import api, fields, models
 
 
+def _get_lot_standard_price(product, lot, company):
+    product = product.with_company(company)
+    lot = lot.with_company(company)
+    cost = lot.standard_price
+
+    if not product.lot_valuated and not cost:
+        cost = product.standard_price
+
+    return cost
+
+
 
 class PurchaseOrderLine(models.Model):
     _inherit = 'purchase.order.line'
@@ -123,13 +134,39 @@ class StockMove(models.Model):
 
     def _get_sale_selected_lot_unit_cost(self):
         self.ensure_one()
-        lot = self.sale_selected_lot_id.with_company(self.company_id)
-        cost = lot.standard_price
+        return _get_lot_standard_price(self.product_id, self.sale_selected_lot_id, self.company_id)
 
-        if not self.product_id.lot_valuated and not cost:
-            cost = self.product_id.with_company(self.company_id).standard_price
+    def _get_cogs_price_unit(self, quantity=0):
+        lot_price_unit = self._get_sale_selected_lot_cogs_price_unit(quantity=quantity)
+        if lot_price_unit is not None:
+            return lot_price_unit
+        return super()._get_cogs_price_unit(quantity=quantity)
 
-        return cost
+    def _get_sale_selected_lot_cogs_price_unit(self, quantity=0):
+        lot_moves = self.filtered("sale_selected_lot_id")
+        if not lot_moves:
+            return None
+
+        total_qty = 0.0
+        total_value = 0.0
+
+        for move in lot_moves:
+            if move.sale_selected_lot_id.product_id != move.product_id:
+                continue
+
+            qty = move._get_valued_qty(move.sale_selected_lot_id) or move._get_valued_qty()
+            signed_qty = qty * (-1 if move.is_in else 1)
+            total_qty += signed_qty
+            total_value += move._get_sale_selected_lot_unit_cost() * signed_qty
+
+        non_lot_moves = self - lot_moves
+        if non_lot_moves:
+            non_lot_qty = sum(move._get_valued_qty() * (-1 if move.is_in else 1) for move in non_lot_moves)
+            if non_lot_qty:
+                total_qty += non_lot_qty
+                total_value += super(StockMove, non_lot_moves)._get_cogs_price_unit(quantity=quantity) * non_lot_qty
+
+        return total_value / total_qty if total_qty else None
 
 class StockMoveLine(models.Model):
     _inherit = 'stock.move.line'

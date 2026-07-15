@@ -43,11 +43,18 @@ class StockPicking(models.Model):
         "sale_id.note",
         "sale_id.order_line.display_type",
         "sale_id.order_line.name",
+        "move_ids.location_dest_id.usage",
+        "location_dest_id.usage",
+        "picking_type_code",
     )
     def _compute_sale_note(self):
         line_separator = Markup("<br/>")
         note_separator = Markup("<br/><br/>")
         for picking in self:
+            if not picking._is_last_out_sale_picking():
+                picking.sale_note = False
+                continue
+
             line_notes = []
             for line in picking.sale_id.order_line:
                 if line.display_type == "line_note" and line.name:
@@ -60,6 +67,16 @@ class StockPicking(models.Model):
                 picking.sale_note = note_separator.join(line_notes)
             else:
                 picking.sale_note = picking.sale_id.note or False
+
+    def _is_last_out_sale_picking(self):
+        self.ensure_one()
+        if self.picking_type_code != "outgoing" or not self.sale_id:
+            return False
+
+        if self.move_ids.filtered(lambda move: move.location_dest_id.usage == "customer"):
+            return True
+
+        return self.location_dest_id.usage == "customer"
 
     def action_open_attachment_validate_wizard(self):
         self.ensure_one()
