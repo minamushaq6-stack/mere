@@ -188,6 +188,21 @@ class SaleOrderLine(models.Model):
 
         return total_value / total_qty if total_qty else 0.0
 
+    def _apply_selected_lot_cost_values(self):
+        for line in self.filtered("selected_lot_id"):
+            lot_cost = line._get_selected_lot_sale_cost()
+            line.purchase_price = lot_cost
+            line.selected_lot_cost = lot_cost
+
+        return True
+
+    def _prepare_procurement_values(self, *args, **kwargs):
+        values = super()._prepare_procurement_values(*args, **kwargs)
+        if self.selected_lot_id:
+            values["sale_selected_lot_id"] = self.selected_lot_id.id
+
+        return values
+
     @api.depends(
         "product_id",
         "order_id.warehouse_id",
@@ -438,6 +453,7 @@ class SaleOrderLine(models.Model):
             )
             if confirmed_lines:
                 confirmed_lines._validate_selected_lot_before_confirm()
+                confirmed_lines._apply_selected_lot_cost_values()
                 confirmed_lines._apply_selected_lot_to_related_moves()
 
         return res
@@ -447,10 +463,29 @@ class SaleOrder(models.Model):
     _inherit = "sale.order"
 
     def action_confirm(self):
+        lot_lines = self.mapped("order_line").filtered("selected_lot_id")
         self.mapped("order_line")._validate_selected_lot_before_confirm()
+        lot_lines._apply_selected_lot_cost_values()
 
         res = super().action_confirm()
 
-        self.mapped("order_line")._apply_selected_lot_to_related_moves()
+        lot_lines._apply_selected_lot_to_related_moves()
+        lot_lines._apply_selected_lot_cost_values()
 
         return res
+
+
+class StockRule(models.Model):
+    _inherit = "stock.rule"
+
+    def _get_stock_move_values(self, *args, **kwargs):
+        vals = super()._get_stock_move_values(*args, **kwargs)
+        values = kwargs.get("values")
+        if values is None and args and isinstance(args[-1], dict):
+            values = args[-1]
+
+        selected_lot_id = values.get("sale_selected_lot_id") if values else False
+        if selected_lot_id and "sale_selected_lot_id" in self.env["stock.move"]._fields:
+            vals["sale_selected_lot_id"] = selected_lot_id
+
+        return vals

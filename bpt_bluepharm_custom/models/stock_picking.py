@@ -49,7 +49,7 @@ class StockPicking(models.Model):
         line_separator = Markup("<br/>")
         note_separator = Markup("<br/><br/>")
         for picking in self:
-            if not picking._is_last_sale_picking():
+            if not picking._is_first_sale_picking():
                 picking.sale_note = False
                 continue
 
@@ -66,13 +66,13 @@ class StockPicking(models.Model):
             else:
                 picking.sale_note = picking.sale_id.note or False
 
-    def _is_last_sale_picking(self):
+    def _is_first_sale_picking(self):
         self.ensure_one()
         if not self.sale_id:
             return False
 
         pickings = self.sale_id.picking_ids.filtered(lambda p: p.state != "cancel")
-        return bool(pickings and self == pickings.sorted(lambda p: p.id or 0)[-1])
+        return bool(pickings and self == pickings.sorted(lambda p: p.id or 0)[0])
 
     def action_open_attachment_validate_wizard(self):
         self.ensure_one()
