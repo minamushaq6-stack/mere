@@ -17,7 +17,7 @@
                        nolabel="1"
                        readonly="1"
                        class="fst-italic"
-                       invisible="picking_type_code != 'outgoing' or not sale_note"/>
+                       invisible="not sale_note"/>
             </xpath>
         </field>
     </record>
