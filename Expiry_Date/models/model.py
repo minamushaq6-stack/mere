@@ -257,7 +257,15 @@ class AccountAnalyticPlan(models.Model):
     _inherit = "account.analytic.plan"
 
     def _column_name(self):
-        self.ensure_one()
+        if not self:
+            return []
+        if len(self) > 1:
+            columns = []
+            for plan in self:
+                column = plan._column_name()
+                columns.extend([column] if isinstance(column, str) else column)
+            return columns
+
         root = self.root_id
         if not root:
             self._compute_root_id()
