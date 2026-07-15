@@ -102,14 +102,8 @@ from odoo.tools.float_utils import float_compare
 
 
 def _get_selected_lot_standard_price(product, lot, company):
-    product = product.with_company(company)
-    lot = lot.with_company(company)
-    cost = lot.standard_price
-
-    if not product.lot_valuated and not cost:
-        cost = product.standard_price
-
-    return cost
+    # A selected lot cost of 0.0 is intentional and must not fall back to product cost.
+    return lot.with_company(company).standard_price
 
 
 class SaleOrderLine(models.Model):
