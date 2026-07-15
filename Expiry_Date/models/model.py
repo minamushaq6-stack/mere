@@ -107,6 +107,30 @@ class StockMove(models.Model):
             vals["lot_id"] = self.sale_selected_lot_id.id
         return vals
 
+    def _set_value(self, correction_quantity=None):
+        res = super()._set_value(correction_quantity=correction_quantity)
+        if correction_quantity:
+            return res
+
+        for move in self.filtered(lambda m: m.sale_selected_lot_id and m._is_out()):
+            if move.sale_selected_lot_id.product_id != move.product_id:
+                continue
+
+            valued_qty = move._get_valued_qty(move.sale_selected_lot_id) or move._get_valued_qty()
+            move.value = move._get_sale_selected_lot_unit_cost() * valued_qty
+
+        return res
+
+    def _get_sale_selected_lot_unit_cost(self):
+        self.ensure_one()
+        lot = self.sale_selected_lot_id.with_company(self.company_id)
+        cost = lot.standard_price
+
+        if not self.product_id.lot_valuated and not cost:
+            cost = self.product_id.with_company(self.company_id).standard_price
+
+        return cost
+
 class StockMoveLine(models.Model):
     _inherit = 'stock.move.line'
 
@@ -227,3 +251,15 @@ class AccountPaymentRegister(models.TransientModel):
         vals = super()._create_payment_vals_from_wizard(batch_result)
         vals["mandoub_employee_id"] = self.mandoub_employee_id.id or False
         return vals
+
+
+class AccountAnalyticPlan(models.Model):
+    _inherit = "account.analytic.plan"
+
+    def _column_name(self):
+        self.ensure_one()
+        root = self.root_id
+        if not root:
+            self._compute_root_id()
+            root = self.root_id
+        return root._strict_column_name() if root else self._strict_column_name()

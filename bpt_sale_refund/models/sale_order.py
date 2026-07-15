@@ -130,6 +130,42 @@ class SaleOrderLine(models.Model):
         compute="_compute_selected_lot_available_qty",
         readonly=True,
     )
+    selected_lot_cost = fields.Float(
+        string="Lot Cost",
+        compute="_compute_selected_lot_cost",
+        readonly=True,
+        store=True,
+        min_display_digits="Product Price",
+        groups="base.group_user",
+    )
+
+    @api.depends("product_id", "product_uom_id", "company_id", "currency_id", "selected_lot_id", "selected_lot_id.standard_price")
+    def _compute_purchase_price(self):
+        super()._compute_purchase_price()
+        for line in self.filtered("selected_lot_id"):
+            line.purchase_price = line._get_selected_lot_sale_cost()
+
+    @api.depends("product_id", "product_uom_id", "company_id", "currency_id", "selected_lot_id", "selected_lot_id.standard_price")
+    def _compute_selected_lot_cost(self):
+        for line in self:
+            line.selected_lot_cost = line._get_selected_lot_sale_cost() if line.selected_lot_id else 0.0
+
+    def _get_selected_lot_sale_cost(self):
+        self.ensure_one()
+        if not self.product_id or not self.selected_lot_id:
+            return 0.0
+
+        line = self.with_company(self.company_id)
+        lot = line.selected_lot_id.with_company(line.company_id)
+        cost = lot.standard_price
+
+        if not line.product_id.lot_valuated and not cost:
+            cost = line.product_id.with_company(line.company_id).standard_price
+
+        if line.product_id.uom_id and line.product_uom_id:
+            cost = line.product_id.uom_id._compute_price(cost, line.product_uom_id)
+
+        return line._convert_to_sol_currency(cost, line.product_id.cost_currency_id)
 
     @api.depends(
         "product_id",
@@ -224,6 +260,11 @@ class SaleOrderLine(models.Model):
 
             if line.available_lot_ids and line.selected_lot_id not in line.available_lot_ids:
                 line.selected_lot_id = False
+
+    @api.onchange("selected_lot_id", "product_uom_id")
+    def _onchange_selected_lot_id_update_cost(self):
+        for line in self.filtered("selected_lot_id"):
+            line.purchase_price = line._get_selected_lot_sale_cost()
 
     def _validate_selected_lot_before_confirm(self):
         Quant = self.env["stock.quant"].sudo()

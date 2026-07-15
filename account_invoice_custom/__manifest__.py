@@ -8,7 +8,7 @@
     "category": "Accounting",
     "license": "LGPL-3",
     "author": "Al-Qawsan",
-    "depends": ["account", "hr", "sale_stock", "bpt_sale_refund", "Expiry_Date"],
+    "depends": ["account", "hr", "sale_stock", "stock_account", "bpt_sale_refund", "Expiry_Date"],
     "data": [
         # "data/res_groups_data.xml",
         # "views/account_move_views.xml",

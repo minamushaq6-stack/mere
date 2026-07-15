@@ -99,6 +99,13 @@
                        readonly="1"
                        optional="hide"
                        invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_cost"
+                       string="Lot Cost"
+                       readonly="1"
+                       optional="hide"
+                       groups="base.group_user"
+                       invisible="not selected_lot_id"/>
             </xpath>
 
             <!-- Sale order line form popup -->
@@ -123,6 +130,12 @@
                 <field name="selected_lot_available_qty"
                        string="Lot Available Qty"
                        readonly="1"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_cost"
+                       string="Lot Cost"
+                       readonly="1"
+                       groups="base.group_user"
                        invisible="not selected_lot_id"/>
             </xpath>
 

@@ -3,7 +3,7 @@
     'version': '1.0',
     'category': 'Sales',
     'summary': 'Manage Sale Refunds, automate receipts and credit notes',
-    'depends': ['sale_management', 'sale_stock', 'account'],
+    'depends': ['sale_management', 'sale_stock', 'sale_margin', 'stock_account', 'account'],
     'data': [
         'views/sale_order_views.xml',
     ],
