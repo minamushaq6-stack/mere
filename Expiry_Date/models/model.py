@@ -271,3 +271,29 @@ class AccountAnalyticPlan(models.Model):
             self._compute_root_id()
             root = self.root_id
         return root._strict_column_name() if root else self._strict_column_name()
+
+
+class AccountAnalyticDistributionModel(models.Model):
+    _inherit = "account.analytic.distribution.model"
+
+    @api.model
+    def _get_distribution(self, vals):
+        applicable_models = self._get_applicable_models({
+            key: value for key, value in vals.items()
+            if key != "related_root_plan_ids"
+        })
+
+        res = {}
+        applied_plans = vals.get(
+            "related_root_plan_ids",
+            self.env["account.analytic.plan"],
+        )
+        for model in applicable_models:
+            current_plans = model.distribution_analytic_account_ids.root_plan_id
+            if current_plans and not applied_plans & current_plans:
+                applied_plans += current_plans
+                distribution = model.analytic_distribution or {}
+                res = self._merge_distribution(res, distribution | {
+                    "__update__": current_plans.mapped(lambda plan: plan._column_name()),
+                })
+        return res
