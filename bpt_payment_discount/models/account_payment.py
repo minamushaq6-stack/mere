@@ -1,8 +1,29 @@
 from odoo import models, fields, api
 from odoo.exceptions import ValidationError
 
+
+class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    active = fields.Boolean(
+        string="Active",
+        default=True,
+        index=True,
+        copy=False,
+        help="Archived journal entries remain available when archived records are included.",
+    )
+
+
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
+
+    active = fields.Boolean(
+        string="Active",
+        default=True,
+        index=True,
+        copy=False,
+        help="Archived payments remain available when archived records are included.",
+    )
 
     discount_type = fields.Selection([
         ('percentage', 'Percentage (%)'),
@@ -12,10 +33,20 @@ class AccountPayment(models.Model):
     discount_amount = fields.Float(string="Discount Amount")
     
     discount_account_id = fields.Many2one(
-        'account.account', 
+        'account.account',
         string="Discount Account",
         domain="[('account_type', 'in', ('expense', 'expense_direct_cost'))]",
         help="The account where the discount expense will be recorded."
+    )
+
+    discount_move_id = fields.Many2one(
+        'account.move',
+        string="Discount Journal Entry",
+        readonly=True,
+        copy=False,
+        check_company=True,
+        ondelete='set null',
+        help="The separate journal entry created for this payment's discount.",
     )
 
     calculated_discount = fields.Monetary(
@@ -65,6 +96,39 @@ class AccountPayment(models.Model):
             elif payment.discount_type == 'flat':
                 if payment.discount_amount < 0:
                     raise ValidationError("Flat discount amount must be 0 or greater.")
+
+    def _get_discount_moves(self):
+        """Return discount entries linked to these payments.
+
+        The explicit relation handles entries created by the current code. The
+        reference lookup also finds entries created before that relation existed.
+        """
+        Move = self.env['account.move']
+        moves = self.mapped('discount_move_id')
+
+        for payment in self:
+            if not payment.name or payment.name == '/':
+                continue
+            moves |= Move.search([
+                ('move_type', '=', 'entry'),
+                ('company_id', '=', payment.company_id.id),
+                ('ref', '=', f"Discount for Payment {payment.name}"),
+            ])
+
+        return moves.exists()
+
+    def _remove_discount_moves(self, moves=None):
+        """Reset and permanently delete the separate discount entries."""
+        moves = (moves if moves is not None else self._get_discount_moves()).exists()
+        if not moves:
+            return
+
+        posted_or_cancelled_moves = moves.filtered(
+            lambda move: move.state in ('posted', 'cancel')
+        )
+        if posted_or_cancelled_moves:
+            posted_or_cancelled_moves.button_draft()
+        moves.unlink()
 
     def action_post(self):
         """ Override action_post to adjust payment amount, log history, and generate a separate discount move. """
@@ -162,5 +226,25 @@ class AccountPayment(models.Model):
                 # Create and post the independent discount move
                 discount_move = self.env['account.move'].create(move_vals)
                 discount_move.action_post()
+                payment.discount_move_id = discount_move.id
 
         return res
+
+    def action_draft(self):
+        res = super().action_draft()
+        self._remove_discount_moves()
+        return res
+
+    def action_cancel(self):
+        res = super().action_cancel()
+        self._remove_discount_moves()
+        return res
+
+    def unlink(self):
+        discount_moves = self._get_discount_moves()
+        payment_moves = self.mapped('move_id')
+
+        self.write({'active': False})
+        payment_moves.write({'active': False})
+        self._remove_discount_moves(discount_moves)
+        return True
