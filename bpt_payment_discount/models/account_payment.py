@@ -117,13 +117,18 @@ class AccountPayment(models.Model):
 
         return moves.exists()
 
-    def _archive_discount_moves(self, moves=None):
-        """Archive, rather than delete, the separate journal entries."""
+    def _remove_discount_moves(self, moves=None):
+        """Reset and permanently delete the separate discount entries."""
         moves = (moves if moves is not None else self._get_discount_moves()).exists()
         if not moves:
             return
 
-        moves.write({'active': False})
+        posted_or_cancelled_moves = moves.filtered(
+            lambda move: move.state in ('posted', 'cancel')
+        )
+        if posted_or_cancelled_moves:
+            posted_or_cancelled_moves.button_draft()
+        moves.unlink()
 
     def action_post(self):
         """ Override action_post to adjust payment amount, log history, and generate a separate discount move. """
@@ -227,12 +232,12 @@ class AccountPayment(models.Model):
 
     def action_draft(self):
         res = super().action_draft()
-        self._archive_discount_moves()
+        self._remove_discount_moves()
         return res
 
     def action_cancel(self):
         res = super().action_cancel()
-        self._archive_discount_moves()
+        self._remove_discount_moves()
         return res
 
     def unlink(self):
@@ -240,5 +245,6 @@ class AccountPayment(models.Model):
         payment_moves = self.mapped('move_id')
 
         self.write({'active': False})
-        (payment_moves | discount_moves).write({'active': False})
+        payment_moves.write({'active': False})
+        self._remove_discount_moves(discount_moves)
         return True
