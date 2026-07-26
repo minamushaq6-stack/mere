@@ -1,8 +1,29 @@
 from odoo import models, fields, api
 from odoo.exceptions import ValidationError
 
+
+class AccountMove(models.Model):
+    _inherit = 'account.move'
+
+    active = fields.Boolean(
+        string="Active",
+        default=True,
+        index=True,
+        copy=False,
+        help="Archived journal entries remain available when archived records are included.",
+    )
+
+
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
+
+    active = fields.Boolean(
+        string="Active",
+        default=True,
+        index=True,
+        copy=False,
+        help="Archived payments remain available when archived records are included.",
+    )
 
     discount_type = fields.Selection([
         ('percentage', 'Percentage (%)'),
@@ -96,18 +117,13 @@ class AccountPayment(models.Model):
 
         return moves.exists()
 
-    def _remove_discount_moves(self, moves=None):
-        """Reset and remove the separate journal entries for these payments."""
+    def _archive_discount_moves(self, moves=None):
+        """Archive, rather than delete, the separate journal entries."""
         moves = (moves if moves is not None else self._get_discount_moves()).exists()
         if not moves:
             return
 
-        posted_or_cancelled_moves = moves.filtered(
-            lambda move: move.state in ('posted', 'cancel')
-        )
-        if posted_or_cancelled_moves:
-            posted_or_cancelled_moves.button_draft()
-        moves.unlink()
+        moves.write({'active': False})
 
     def action_post(self):
         """ Override action_post to adjust payment amount, log history, and generate a separate discount move. """
@@ -211,16 +227,18 @@ class AccountPayment(models.Model):
 
     def action_draft(self):
         res = super().action_draft()
-        self._remove_discount_moves()
+        self._archive_discount_moves()
         return res
 
     def action_cancel(self):
         res = super().action_cancel()
-        self._remove_discount_moves()
+        self._archive_discount_moves()
         return res
 
     def unlink(self):
         discount_moves = self._get_discount_moves()
-        res = super().unlink()
-        self._remove_discount_moves(discount_moves)
-        return res
+        payment_moves = self.mapped('move_id')
+
+        self.write({'active': False})
+        (payment_moves | discount_moves).write({'active': False})
+        return True
