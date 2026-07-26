@@ -3,6 +3,23 @@ from odoo import models
 class PartnerLedgerCustomHandler(models.AbstractModel):
     _inherit = 'account.partner.ledger.report.handler'
 
+    def _custom_options_initializer(self, report, options, previous_options=None):
+        """Keep archived moves out of the Partner Ledger.
+
+        Account reports query ``account.move.line`` directly, so the normal
+        ORM active-record filtering is not applied to the related move. Add
+        the condition to the report domain instead, which keeps both the
+        partner totals and the unfolded journal items consistent.
+        """
+        super()._custom_options_initializer(
+            report, options, previous_options=previous_options
+        )
+
+        if 'active' in self.env['account.move']._fields:
+            options['forced_domain'] = options.get('forced_domain', []) + [
+                ('move_id.active', '=', True),
+            ]
+
     def _custom_line_postprocessor(self, report, options, lines):
         # 1. Get the standard lines from Odoo
         lines = super()._custom_line_postprocessor(report, options, lines)
@@ -57,4 +74,4 @@ class PartnerLedgerCustomHandler(models.AbstractModel):
                 new_lines.append(dummy_line)
 
         # Return the newly constructed list
-        return new_lines
+        return new_lines
