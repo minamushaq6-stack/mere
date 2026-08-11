@@ -25,6 +25,11 @@ The module calculates:
 
 Odoo continues using the normal discount percentage internally, so subtotal, taxes, total, and invoice creation work normally.
 
+The percentage is stored with 12 decimal places so the entered fixed amount is
+preserved exactly at the currency's rounding precision. For example, a fixed
+discount of 1,000 on a base of 1,681,300 remains 1,000 instead of becoming
+1,009 after the percentage conversion.
+
 ## Install / Upgrade
 
 1. Copy `sale_fixed_line_discount` into your custom addons path.

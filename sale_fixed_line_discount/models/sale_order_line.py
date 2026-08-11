@@ -7,6 +7,13 @@ from odoo.exceptions import ValidationError
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
+    # Odoo's default "Discount" decimal accuracy is 2 digits.  A fixed amount
+    # often needs a repeating percentage (for example 1,000 / 1,681,300), so
+    # two digits changes the amount that is actually applied.  Keep enough
+    # percentage precision for the final currency rounding to preserve the
+    # amount entered by the user.
+    discount = fields.Float(digits=(16, 12))
+
     fixed_discount_enabled = fields.Boolean(
         string="Fixed Discount",
         copy=True,
@@ -40,7 +47,7 @@ class SaleOrderLine(models.Model):
         currency_field="currency_id",
         compute="_compute_fixed_discount_applied_amount",
         store=True,
-        help="Actual discount amount applied based on Unit Price, Quantity, and Discount Percentage.",
+        help="Fixed discount amount applied to the line, capped at the line amount.",
     )
 
     @api.depends("price_unit", "product_uom_qty")
@@ -51,14 +58,25 @@ class SaleOrderLine(models.Model):
             else:
                 line.fixed_discount_base_amount = (line.price_unit or 0.0) * (line.product_uom_qty or 0.0)
 
-    @api.depends("price_unit", "product_uom_qty", "discount")
+    @api.depends(
+        "fixed_discount_enabled",
+        "fixed_discount_amount",
+        "price_unit",
+        "product_uom_qty",
+    )
     def _compute_fixed_discount_applied_amount(self):
         for line in self:
             base_amount = (line.price_unit or 0.0) * (line.product_uom_qty or 0.0)
-            if line.display_type or base_amount <= 0:
+            if line.display_type or not line.fixed_discount_enabled or base_amount <= 0:
                 line.fixed_discount_applied_amount = 0.0
             else:
-                line.fixed_discount_applied_amount = base_amount * ((line.discount or 0.0) / 100.0)
+                # The percentage is only Odoo's internal representation of the
+                # fixed amount.  Display the currency amount that is actually
+                # intended, capped at the line base just like the percentage.
+                line.fixed_discount_applied_amount = min(
+                    max(line.fixed_discount_amount or 0.0, 0.0),
+                    base_amount,
+                )
 
     @api.constrains("fixed_discount_amount")
     def _check_fixed_discount_amount(self):
