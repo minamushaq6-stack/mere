@@ -4,31 +4,32 @@ Odoo 19 addon.
 
 ## What it does
 
-Adds fixed discount amount per sale order line.
+Adds a fixed discount amount for each unit on a sale order line.
 
 The sale order line grid shows these fields directly beside `Disc.%`:
 
 - Fixed Disc.
-- Disc. Amount
-- Applied Disc.
+- Disc. / Unit
+- Applied Disc. Total
 
 Example:
 
 - Unit Price: 100,000
 - Quantity: 2
-- Fixed Discount Amount: 50,000
+- Fixed Discount Amount per Unit: 50,000
 
 The module calculates:
 
 - Base amount = 200,000
-- Discount % = 25%
+- Applied discount total = 100,000
+- Discount % = 50%
+- Subtotal = 100,000
 
 Odoo continues using the normal discount percentage internally, so subtotal, taxes, total, and invoice creation work normally.
 
 The percentage is stored with 12 decimal places so the entered fixed amount is
-preserved exactly at the currency's rounding precision. For example, a fixed
-discount of 1,000 on a base of 1,681,300 remains 1,000 instead of becoming
-1,009 after the percentage conversion.
+preserved exactly at the currency's rounding precision. For example, a discount
+of 269 per unit on 100 units at 2,269 applies a total discount of 26,900.
 
 ## Install / Upgrade
 
@@ -39,4 +40,5 @@ discount of 1,000 on a base of 1,681,300 remains 1,000 instead of becoming
 
 ## Notes
 
-This is a fixed discount amount per sale order line, not per unit.
+This is a fixed discount amount per unit. The applied line discount is the
+per-unit amount multiplied by the ordered quantity.

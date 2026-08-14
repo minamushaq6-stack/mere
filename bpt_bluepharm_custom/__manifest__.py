@@ -1,6 +1,7 @@
 {
     'name': 'BPT BLUEPHARM CUSTOM',
     'version': '1.0',
+    'author': 'Mustafa Thaeer',
     'category': 'Sales',
     'summary': 'BPT BLUEPHARM CUSTOM',
     'depends': ['purchase_stock', 'account', 'sale', 'hr', 'sale_stock', 'Expiry_Date'],
