@@ -1,6 +1,7 @@
 {
     'name': 'BPT Payment Discount',
     'version': '1.0',
+    'author': 'Mustafa Thaeer',
     'category': 'Accounting',
     'summary': 'Add percentage or flat discount on payments',
     'depends': ['account'],
@@ -10,4 +11,5 @@
     ],
     'installable': True,
     'application': False,
+    'license': 'LGPL-3',
 }

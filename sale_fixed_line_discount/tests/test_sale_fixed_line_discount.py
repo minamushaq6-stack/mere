@@ -29,18 +29,33 @@ class TestSaleFixedLineDiscount(TransactionCase):
             "fixed_discount_amount": fixed_amount,
         })
 
-    def test_fixed_amount_is_applied_exactly(self):
+    def test_fixed_per_unit_amount_is_applied_to_each_quantity(self):
         samples = (
             (16_813.0, 100.0, 1_000.0),
             (11_015.0, 100.0, 2_015.0),
+            (2_269.0, 100.0, 269.0),
         )
         for price_unit, quantity, fixed_amount in samples:
             with self.subTest(fixed_amount=fixed_amount):
                 line = self._create_line(price_unit, quantity, fixed_amount)
-                expected_subtotal = (price_unit * quantity) - fixed_amount
+                expected_discount = fixed_amount * quantity
+                expected_subtotal = (price_unit * quantity) - expected_discount
 
-                self.assertEqual(line.fixed_discount_applied_amount, fixed_amount)
+                self.assertEqual(line.fixed_discount_applied_amount, expected_discount)
                 self.assertEqual(line.price_subtotal, expected_subtotal)
+
+    def test_quantity_change_keeps_discount_per_unit(self):
+        line = self._create_line(100.0, 2.0, 10.0)
+
+        self.assertEqual(line.fixed_discount_applied_amount, 20.0)
+        self.assertEqual(line.price_subtotal, 180.0)
+
+        line.product_uom_qty = 5.0
+
+        self.assertEqual(line.fixed_discount_amount, 10.0)
+        self.assertEqual(line.fixed_discount_applied_amount, 50.0)
+        self.assertEqual(line.price_subtotal, 450.0)
+
 
     def test_invoice_discount_keeps_high_precision(self):
         self.assertEqual(

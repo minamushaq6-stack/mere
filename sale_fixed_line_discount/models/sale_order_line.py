@@ -22,10 +22,10 @@ class SaleOrderLine(models.Model):
     )
 
     fixed_discount_amount = fields.Monetary(
-        string="Fixed Discount Amount",
+        string="Fixed Discount Amount per Unit",
         currency_field="currency_id",
         copy=True,
-        help="Fixed discount amount for this sale order line. "
+        help="Fixed discount amount for each unit on this sale order line. "
              "This is converted automatically to Odoo's discount percentage.",
     )
 
@@ -47,7 +47,8 @@ class SaleOrderLine(models.Model):
         currency_field="currency_id",
         compute="_compute_fixed_discount_applied_amount",
         store=True,
-        help="Fixed discount amount applied to the line, capped at the line amount.",
+        help="Total fixed discount applied to the line: the per-unit discount "
+             "multiplied by quantity and capped at the line amount.",
     )
 
     @api.depends("price_unit", "product_uom_qty")
@@ -70,11 +71,13 @@ class SaleOrderLine(models.Model):
             if line.display_type or not line.fixed_discount_enabled or base_amount <= 0:
                 line.fixed_discount_applied_amount = 0.0
             else:
-                # The percentage is only Odoo's internal representation of the
-                # fixed amount.  Display the currency amount that is actually
-                # intended, capped at the line base just like the percentage.
+                quantity = line.product_uom_qty or 0.0
+                total_discount = max(line.fixed_discount_amount or 0.0, 0.0) * quantity
+
+                # The percentage is only Odoo's internal representation. Show
+                # the total per-unit discount applied across the line quantity.
                 line.fixed_discount_applied_amount = min(
-                    max(line.fixed_discount_amount or 0.0, 0.0),
+                    total_discount,
                     base_amount,
                 )
 
@@ -97,19 +100,20 @@ class SaleOrderLine(models.Model):
         if base_amount <= 0:
             return 0.0
 
-        fixed_amount = self.fixed_discount_amount or 0.0
+        quantity = self.product_uom_qty or 0.0
+        total_fixed_amount = (self.fixed_discount_amount or 0.0) * quantity
 
         # Do not allow discount percentage to go below 0 or above 100.
-        if fixed_amount <= 0:
+        if total_fixed_amount <= 0:
             return 0.0
 
-        if fixed_amount >= base_amount:
+        if total_fixed_amount >= base_amount:
             return 100.0
 
-        return (fixed_amount / base_amount) * 100.0
+        return (total_fixed_amount / base_amount) * 100.0
 
     def _apply_fixed_discount_amount(self):
-        """Convert fixed discount amount into standard Odoo discount percent."""
+        """Convert the fixed per-unit amount into Odoo's discount percent."""
         for line in self:
             if not line.fixed_discount_enabled:
                 continue
@@ -141,11 +145,12 @@ class SaleOrderLine(models.Model):
     def _onchange_fixed_discount_enabled(self):
         for line in self:
             if line.fixed_discount_enabled:
-                # When first enabling fixed discount, convert current % discount to amount.
-                # Example: unit price 100, qty 2, discount 10% => amount 20.
+                # Convert the current percentage to a per-unit discount amount.
+                # Example: unit price 100, qty 2, discount 10% => amount 10.
                 if not line.fixed_discount_amount and line.discount:
-                    base_amount = line._get_fixed_discount_base_amount()
-                    line.fixed_discount_amount = base_amount * ((line.discount or 0.0) / 100.0)
+                    line.fixed_discount_amount = (line.price_unit or 0.0) * (
+                        (line.discount or 0.0) / 100.0
+                    )
 
                 line._apply_fixed_discount_amount()
             else:
@@ -160,10 +165,10 @@ class SaleOrderLine(models.Model):
             if not line.fixed_discount_enabled:
                 continue
 
-            # In the UI, cap the amount so it cannot exceed the line amount.
-            base_amount = line._get_fixed_discount_base_amount()
-            if base_amount > 0 and line.fixed_discount_amount > base_amount:
-                line.fixed_discount_amount = base_amount
+            # A per-unit discount cannot exceed the unit price.
+            unit_price = line.price_unit or 0.0
+            if unit_price > 0 and line.fixed_discount_amount > unit_price:
+                line.fixed_discount_amount = unit_price
 
             line._apply_fixed_discount_amount()
 
@@ -177,15 +182,15 @@ class SaleOrderLine(models.Model):
     def _onchange_keep_fixed_discount_after_line_changes(self):
         """
         If user changes product, quantity, UoM, price, or taxes,
-        keep the fixed discount amount and recalculate the percentage.
+        keep the fixed per-unit discount amount and recalculate the percentage.
         """
         for line in self:
             if not line.fixed_discount_enabled:
                 continue
 
-            base_amount = line._get_fixed_discount_base_amount()
-            if base_amount > 0 and line.fixed_discount_amount > base_amount:
-                line.fixed_discount_amount = base_amount
+            unit_price = line.price_unit or 0.0
+            if unit_price > 0 and line.fixed_discount_amount > unit_price:
+                line.fixed_discount_amount = unit_price
 
             line._apply_fixed_discount_amount()
 
@@ -194,14 +199,13 @@ class SaleOrderLine(models.Model):
         """
         Server-side safety:
         If line is created with fixed_discount_enabled=True and no amount,
-        convert the provided discount percentage into a fixed amount when possible.
+        convert the provided percentage into a fixed per-unit amount when possible.
         """
         for vals in vals_list:
             if vals.get("fixed_discount_enabled") and "fixed_discount_amount" not in vals:
                 price_unit = vals.get("price_unit") or 0.0
-                qty = vals.get("product_uom_qty") or 0.0
                 discount = vals.get("discount") or 0.0
-                vals["fixed_discount_amount"] = (price_unit * qty) * (discount / 100.0)
+                vals["fixed_discount_amount"] = price_unit * (discount / 100.0)
 
         lines = super().create(vals_list)
 

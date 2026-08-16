@@ -13,8 +13,8 @@
             -->
             <xpath expr="//field[@name='order_line']//list//field[@name='discount']" position="after">
                 <field name="fixed_discount_enabled" string="Fixed Disc."/>
-                <field name="fixed_discount_amount" string="Disc. Amount"/>
-                <field name="fixed_discount_applied_amount" string="Applied Disc."/>
+                <field name="fixed_discount_amount" string="Disc. / Unit"/>
+                <field name="fixed_discount_applied_amount" string="Applied Disc. Total"/>
             </xpath>
 
             <!-- Normal percentage discount becomes readonly when fixed discount is enabled -->

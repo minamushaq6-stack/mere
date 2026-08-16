@@ -12,6 +12,12 @@ class SaleOrder(models.Model):
         ondelete={'refund': 'set default', 'refund_confirmed': 'set default'}
     )
 
+    @api.onchange("warehouse_id")
+    def _onchange_warehouse_id_reset_invalid_lots(self):
+        """Reset sale-line lots that are unavailable in the new warehouse."""
+        for order in self:
+            order.order_line._reset_invalid_selected_lot()
+
     def action_confirm_refund(self):
             # 1. Clean the context to prevent 'default_state' from bleeding into other models
             self = self.with_context(default_state=False)
@@ -284,8 +290,8 @@ class SaleOrderLine(models.Model):
 
             line.selected_lot_available_qty = available_qty
 
-    @api.onchange("product_id", "order_id.warehouse_id")
-    def _onchange_product_or_warehouse_reset_lot(self):
+    def _reset_invalid_selected_lot(self):
+        """Clear a selected lot when it is invalid for the line context."""
         for line in self:
             if not line.selected_lot_id:
                 continue
@@ -294,8 +300,12 @@ class SaleOrderLine(models.Model):
                 line.selected_lot_id = False
                 continue
 
-            if line.available_lot_ids and line.selected_lot_id not in line.available_lot_ids:
+            if line.selected_lot_id not in line.available_lot_ids:
                 line.selected_lot_id = False
+
+    @api.onchange("product_id")
+    def _onchange_product_or_warehouse_reset_lot(self):
+        self._reset_invalid_selected_lot()
 
     @api.onchange("selected_lot_id", "product_uom_id")
     def _onchange_selected_lot_id_update_cost(self):
