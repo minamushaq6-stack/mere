@@ -71,8 +71,8 @@ class AccountPayment(models.Model):
     )
     
     selected_discount_amount = fields.Float(
-        string="Discount Amount", 
-        readonly=True, 
+        string="Original Discount Amount",
+        readonly=True,
         copy=False,
         help="Stores the original discount amount (percentage or flat) entered by the user before posting."
     )

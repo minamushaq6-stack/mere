@@ -5,7 +5,7 @@ class AccountMove(models.Model):
 
     commercial_rep_id = fields.Many2one(
         "hr.employee",
-        string="المندوب التجاري",
+        string="المندوب التجاري (يدوي)",
         tracking=True,
     )
 
@@ -106,7 +106,7 @@ class AccountMoveLine(models.Model):
         
     selected_lot_id = fields.Many2one(
         "stock.lot",
-        string="Lot / Serial",
+        string="Selected Lot / Serial",
         compute="_compute_selected_lot_info",
         store=True,
         readonly=True,
@@ -114,7 +114,7 @@ class AccountMoveLine(models.Model):
     )
 
     selected_lot_number = fields.Char(
-        string="Lot / Serial",
+        string="Lot / Serial Number",
         compute="_compute_selected_lot_info",
         store=True,
         readonly=True,
