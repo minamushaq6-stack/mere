@@ -151,6 +151,62 @@ class TestPurchaseBonus(PurchaseTestCommon):
         self.assertEqual(stock_move.value, 15048000.0)
         self._assert_move_balanced(bill)
 
+    def test_complete_po_balances_after_foreign_currency_line_rounding(self):
+        usd = self.env.ref("base.USD")
+        iqd = self.env.ref("base.IQD")
+        usd.active = True
+        iqd.active = True
+        self.company.currency_id = iqd
+        self.env["res.currency.rate"].search([
+            ("company_id", "=", self.company.id),
+            ("currency_id", "=", usd.id),
+        ]).unlink()
+        self.env["res.currency.rate"].create({
+            "name": fields.Date.today(),
+            "company_id": self.company.id,
+            "currency_id": usd.id,
+            "rate": 1.0 / 1320.0,
+        })
+        line_values = [
+            (7300.0, 10.30, 30.0, 0.0, "21926677"),
+            (6260.0, 2.00, 0.0, 0.0, "H00226534"),
+            (5700.0, 2.00, 0.0, 700.0, "H00226536"),
+            (6415.0, 2.00, 0.0, 0.0, "H00226535"),
+            (9193.0, 11.20, 30.0, 0.0, "07526419"),
+            (2241.0, 4.53, 30.0, 0.0, "07326417"),
+            (2276.0, 9.33, 30.0, 0.0, "25626516"),
+            (4566.0, 6.90, 30.0, 0.0, "24126517"),
+            (1799.0, 4.81, 30.0, 0.0, "25526514"),
+            (6733.0, 6.66, 30.0, 0.0, "10226585"),
+        ]
+        order = self.env["purchase.order"].create({
+            "partner_id": self.vendor.id,
+            "currency_id": usd.id,
+            "order_line": [Command.create({
+                "product_id": self.product_bonus.id,
+                "product_qty": quantity,
+                "product_uom_id": self.product_bonus.uom_id.id,
+                "price_unit": price_unit,
+                "discount": discount,
+                "bonus_qty": bonus,
+                "batch_ref": batch_ref,
+                "tax_ids": [Command.clear()],
+            }) for quantity, price_unit, discount, bonus, batch_ref in line_values],
+        })
+        order.button_confirm()
+        for move in order.picking_ids.move_ids:
+            move.quantity = move.product_uom_qty
+        order.picking_ids.button_validate()
+
+        self.assertEqual(order.amount_total, 242927.15)
+        bill = self._create_bill(purchase_order=order, post=False)
+        bill.invoice_date = fields.Date.today()
+        self._log_move_lines(bill)
+        self.assertEqual(bill.amount_total, 242927.15)
+        self._assert_move_balanced(bill)
+        bill.action_post()
+        self._assert_move_balanced(bill)
+
     def test_price_change_updates_bonus_cost_without_stale_value(self):
         order = self._create_purchase(5700.0, 1.78, bonus=700.0)
         line = order.order_line.ensure_one()
@@ -201,6 +257,20 @@ class TestPurchaseBonus(PurchaseTestCommon):
         self.assertEqual(sum(valuation_move.line_ids.mapped("debit")), 11400.0)
         self.assertEqual(sum(valuation_move.line_ids.mapped("credit")), 11400.0)
         self._assert_move_balanced(valuation_move)
+
+    def test_reconfirm_received_bonus_order_does_not_duplicate_receipt(self):
+        order = self._create_purchase(5700.0, 2.0, bonus=700.0)
+        self._receive(order, quantity=6400.0)
+
+        order.button_cancel()
+        order.button_draft()
+        order.order_line.product_qty = 5200.0
+        order.order_line.product_qty = 5700.0
+        order.button_confirm()
+
+        self.assertEqual(len(order.picking_ids), 1)
+        self.assertEqual(order.order_line.qty_received, 6400.0)
+        self.assertEqual(order.order_line.qty_to_invoice, 5700.0)
 
     def test_bill_before_receipt_values_the_bonus_units_at_zero_extra_cost(self):
         self.product_bonus.purchase_method = "purchase"

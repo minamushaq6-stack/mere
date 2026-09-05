@@ -65,23 +65,12 @@ class PurchaseOrderLine(models.Model):
             self._compute_qty_invoiced()
         return super()._prepare_account_move_line(move=move)
 
-    def _prepare_stock_moves(self, picking):
-        moves_vals = super()._prepare_stock_moves(picking)
-        for line in self:
-            if not line.bonus_qty:
-                continue
-
-            paid_qty = line.product_qty or 0.0
-            bonus = line.bonus_qty or 0.0
-            total_qty = paid_qty + bonus
-            if not total_qty:
-                continue
-
-            # update only moves belonging to this PO line
-            for vals in moves_vals:
-                if vals.get("purchase_line_id") == line.id:
-                    vals["product_uom_qty"] = total_qty
-        return moves_vals
+    def _get_qty_procurement(self):
+        """Compare existing moves with paid quantity plus the free quantity."""
+        qty = super()._get_qty_procurement()
+        if self.bonus_qty:
+            qty -= self.bonus_qty
+        return qty
 
     def _get_stock_move_price_unit(self):
         """This is what FIFO valuation uses for incoming layers."""
