@@ -20,14 +20,50 @@ class PurchaseOrderLine(models.Model):
     effective_price_unit = fields.Float(compute="_compute_effective_cost", store=True, digits="Product Price")
 
     
-    @api.depends("product_qty", "price_unit", "bonus_qty")
+    @api.depends("product_qty", "price_unit", "discount", "bonus_qty")
     def _compute_effective_cost(self):
         for line in self:
             paid_qty = line.product_qty or 0.0
             bonus = line.bonus_qty or 0.0
             total_qty = paid_qty + bonus
             line.effective_qty = total_qty
-            line.effective_price_unit = (paid_qty * line.price_unit / total_qty) if total_qty else 0.0
+            line.effective_price_unit = (paid_qty * line.price_unit_discounted / total_qty) if total_qty else 0.0
+
+    @api.depends(
+        "invoice_lines.move_id.state",
+        "invoice_lines.quantity",
+        "qty_received",
+        "product_uom_qty",
+        "order_id.state",
+        "bonus_qty",
+        "product_id.purchase_method",
+    )
+    def _compute_qty_invoiced(self):
+        """Exclude free received units from received-quantity billing."""
+        super()._compute_qty_invoiced()
+        for line in self:
+            if (
+                not line.bonus_qty
+                or line.order_id.state != "purchase"
+                or line.product_id.purchase_method != "receive"
+            ):
+                continue
+            paid_qty = line.product_qty or 0.0
+            total_qty = paid_qty + line.bonus_qty
+            if not total_qty:
+                continue
+            paid_received_qty = line.qty_received * paid_qty / total_qty
+            if line.product_uom_id.compare(paid_received_qty, paid_qty) > 0:
+                paid_received_qty = paid_qty
+            line.qty_to_invoice = paid_received_qty - line.qty_invoiced
+
+    def _prepare_account_move_line(self, move=False):
+        self.ensure_one()
+        if self.bonus_qty:
+            # purchase_stock adds an explicit company-currency balance. Refresh
+            # the paid quantity before it derives quantity and balance together.
+            self._compute_qty_invoiced()
+        return super()._prepare_account_move_line(move=move)
 
     def _prepare_stock_moves(self, picking):
         moves_vals = super()._prepare_stock_moves(picking)
@@ -64,6 +100,17 @@ class PurchaseOrderLine(models.Model):
 
 class StockMove(models.Model):
     _inherit = "stock.move"
+
+    def _get_quantity_from_bill(self, aml, quantity):
+        """Let a paid bill quantity cover its associated free receipt units."""
+        billed_qty = super()._get_quantity_from_bill(aml, quantity)
+        purchase_line = self.purchase_line_id
+        paid_qty = purchase_line.product_qty or 0.0
+        bonus_qty = purchase_line.bonus_qty or 0.0
+        if not paid_qty or not bonus_qty:
+            return billed_qty
+        total_qty = paid_qty + bonus_qty
+        return billed_qty * total_qty / paid_qty
 
     sale_selected_lot_id = fields.Many2one(
         comodel_name="stock.lot",
