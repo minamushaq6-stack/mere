@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_sale_refund_tree" model="ir.ui.view">
+            <field name="name">sale.order.refund.tree</field>
+            <field name="model">sale.order</field>
+            <!-- Use a very high priority so this doesn't accidentally become the default view for normal Sales Orders -->
+            <field name="priority">999</field> 
+            <field name="arch" type="xml">
+                <list string="Refund Orders" decoration-info="state == 'refund'" decoration-success="state == 'refund_confirmed'">
+                    <field name="name" string="الرقم المرجعي"/>
+                    <field name="date_order" string="تاريخ الارجاع" widget="date"/>
+                    <field name="partner_id"/>
+                    <field name="user_id" widget="many2one_avatar_user" string="Salesperson"/>
+                    <field name="amount_total" sum="الاجمالي" widget="monetary"/>
+                    <field name="currency_id" column_invisible="True"/>
+                    <field name="state" widget="badge" decoration-info="state == 'refund'" decoration-success="state == 'refund_confirmed'"/>
+                </list>
+            </field>
+        </record>
+
+    <record id="action_sale_refund" model="ir.actions.act_window">
+        <field name="name">Refund Orders</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', 'in', ('refund', 'refund_confirmed'))]</field>
+        <field name="context">{'default_state': 'refund'}</field>
+        <field name="view_id" ref="view_sale_refund_tree"/>
+    </record>
+
+    <menuitem id="menu_sale_refund"
+              name="ارجاع المبيعات"
+              parent="sale.sale_order_menu"
+              action="action_sale_refund"
+              sequence="15"/>
+
+    <record id="view_order_form_inherit_refund" model="ir.ui.view">
+        <field name="name">sale.order.form.refund</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_confirm_refund"
+                        string="تأكيد ارجاع المبيعات"
+                        type="object"
+                        class="oe_highlight"
+                        invisible="state != 'refund'"/> 
+                        </xpath>
+        </field>
+    </record>
+
+
+
+
+    <!-- 1. Override standard Quotations actions to explicitly only show draft/sent/cancel -->
+    <record id="sale.action_quotations_with_onboarding" model="ir.actions.act_window">
+        <field name="domain">[('state', 'in', ('draft', 'sent', 'cancel', 'sale'))]</field>
+    </record>
+
+    <record id="sale.action_quotations" model="ir.actions.act_window">
+        <field name="domain">[('state', 'in', ('draft', 'sent', 'cancel', 'sale'))]</field>
+    </record>
+
+    <!-- 2. Override standard Sales Orders action to exclude our new refund states -->
+    <record id="sale.action_orders" model="ir.actions.act_window">
+        <field name="domain">[('state', 'not in', ('draft', 'sent', 'cancel', 'refund', 'refund_confirmed'))]</field>
+    </record>
+
+
+
+    <record id="view_order_form_inherit_sale_lot_expiry_select" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.sale.lot.expiry.select</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+
+            <!-- Sale order line list view -->
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="after">
+                <field name="available_lot_ids" invisible="1"/>
+
+                <field name="selected_lot_id"
+                       string="Lot / Serial"
+                       domain="[('id', 'in', available_lot_ids)]"
+                       context="{
+                           'default_product_id': product_id,
+                           'default_company_id': company_id
+                       }"
+                       options="{'no_create': True, 'no_open': False}"
+                       optional="show"
+                       invisible="not product_id"/>
+
+                <field name="selected_lot_expiration_date"
+                       string="Expiry Date"
+                       readonly="1"
+                       optional="show"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_available_qty"
+                       string="Lot Available Qty"
+                       readonly="1"
+                       optional="hide"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_cost"
+                       string="Lot Cost"
+                       readonly="1"
+                       optional="hide"
+                       groups="base.group_user"
+                       invisible="not selected_lot_id"/>
+            </xpath>
+
+            <!-- Sale order line form popup -->
+            <xpath expr="//field[@name='order_line']/form//field[@name='product_uom_qty']" position="after">
+                <field name="available_lot_ids" invisible="1"/>
+
+                <field name="selected_lot_id"
+                       string="Lot / Serial"
+                       domain="[('id', 'in', available_lot_ids)]"
+                       context="{
+                           'default_product_id': product_id,
+                           'default_company_id': company_id
+                       }"
+                       options="{'no_create': True, 'no_open': False}"
+                       invisible="not product_id"/>
+
+                <field name="selected_lot_expiration_date"
+                       string="Expiry Date"
+                       readonly="1"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_available_qty"
+                       string="Lot Available Qty"
+                       readonly="1"
+                       invisible="not selected_lot_id"/>
+
+                <field name="selected_lot_cost"
+                       string="Lot Cost"
+                       readonly="1"
+                       groups="base.group_user"
+                       invisible="not selected_lot_id"/>
+            </xpath>
+
+        </field>
+    </record>
+</odoo>

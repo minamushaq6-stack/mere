@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_payment_form_inherit_discount" model="ir.ui.view">
+        <field name="name">account.payment.form.inherit.discount</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            
+            <!-- Target the container div, not the field itself -->
+            <xpath expr="//div[@name='amount_div']" position="after">
+                
+                <!-- 1. Active Input Fields (Hidden when Posted) -->
+                <field name="discount_type" widget="radio" options="{'horizontal': true}" 
+                       invisible="state == 'paid'"/>
+                
+                <field name="discount_amount" 
+                       invisible="not discount_type or state == 'paid'"/>
+                
+                <!-- 2. Historical Fields (Visible ONLY when Posted AND a discount was applied) -->
+                <field name="selected_payment_type" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
+                
+                <field name="selected_discount_amount" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
+
+                <field name="selected_payment_amount" 
+                       invisible="state != 'paid' or not selected_payment_type"/>
+                       
+                <!-- 3. General Fields (Visible if a discount is being applied or was applied) -->
+                <field name="calculated_discount" 
+                       invisible="not discount_type and not selected_payment_type" 
+                       readonly="1" 
+                       force_save="1"/>
+                       
+                <field name="discount_account_id" 
+                       invisible="not discount_type and not selected_payment_type" readonly="state == 'paid'"
+                       required="discount_type"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

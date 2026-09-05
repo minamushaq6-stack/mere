@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="paperformat_alqawsan_invoice" model="report.paperformat">
+        <field name="name">Al-Qawsan Invoice</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">40</field>
+        <field name="margin_bottom">18</field>
+        <field name="margin_left">8</field>
+        <field name="margin_right">8</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">40</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_alqawsan_invoice" model="ir.actions.report">
+        <field name="name">فاتورة القوسان</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">account_invoice_custom.alqawsan_invoice_document</field>
+        <field name="report_file">account_invoice_custom.alqawsan_invoice_document</field>
+        <field name="print_report_name">'Invoice - %s' % ((object.name or '').replace('/', '_'))</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_alqawsan_invoice"/>
+    </record>
+
+    <!-- Letterhead layout: header and footer render on every page via wkhtmltopdf -->
+    <template id="alqawsan_invoice_letterhead">
+        <div class="header" style="text-align: center; margin: 0; padding: 0;">
+            <img src="/account_invoice_custom/static/src/img/header_logo.jpeg"
+                 style="width: 100%; height: auto; display: block;"
+                 alt="Al-Qawsan Scientific Bureau"/>
+        </div>
+        <div class="article" style="padding: 0;">
+            <t t-out="0"/>
+        </div>
+        <div class="footer" style="text-align: center; margin: 0; padding: 0;">
+            <img src="/account_invoice_custom/static/src/img/footer_info.jpeg"
+                 style="width: 100%; height: auto; display: block;"
+                 alt="Contact Info"/>
+        </div>
+    </template>
+
+    <template id="alqawsan_invoice_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="account_invoice_custom.alqawsan_invoice_letterhead">
+                    <div t-att-data-oe-model="doc._name"
+                         t-att-data-oe-id="doc.id"
+                         t-att-data-oe-lang="doc.partner_id.lang or env.user.lang or 'en_US'">
+                    <div class="page alqawsan-invoice">
+                        <style>
+                            .alqawsan-invoice { direction: rtl; font-family: "Segoe UI", "Calibri", "Tahoma", sans-serif; font-size: 10pt; color: #222; line-height: 1.5; }
+                            .alqawsan-invoice table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+                            .alqawsan-invoice table th, .alqawsan-invoice table td { padding: 10px 10px 12px 10px; vertical-align: bottom; }
+
+                            /* Info tables: no borders, no background */
+                            .alqawsan-invoice .info-table th, .alqawsan-invoice .info-table td { border: none; }
+
+                            /* PlainTable1-style: light gray borders */
+                            .alqawsan-invoice .plain th, .alqawsan-invoice .plain td { border: 1px solid #BFBFBF; }
+
+                            /* Labels: bold gray text, no background */
+                            .alqawsan-invoice .label-cell { color: #767171; font-weight: bold; white-space: nowrap; }
+
+                            /* Line items: orange header with dark gray borders */
+                            .alqawsan-invoice .items thead th {
+                                background-color: #F6901F; color: #222; font-weight: bold;
+                                border: 1px solid #595959; text-align: center;
+                            }
+                            .alqawsan-invoice .items tbody td { text-align: center; height: 28px; }
+                            .alqawsan-invoice .items tbody td.item-name { text-align: right; }
+                            .alqawsan-invoice .items tbody tr:nth-child(even) td { background-color: #F2F2F2; }
+                            .alqawsan-invoice .items .empty-row td { height: 28px; }
+
+                            /* Bottom table: one 4-column table so borders collapse consistently across totals and notes */
+                            .alqawsan-invoice .bottom-table td, .alqawsan-invoice .bottom-table th { vertical-align: top; }
+
+                            .alqawsan-invoice .spacer-sm { height: 6px; }
+                            .alqawsan-invoice .spacer-md { height: 14px; }
+                        </style>
+
+                        <!-- Header info: 2 rows x 3 label/value pairs, borderless -->
+                        <table class="info-table">
+                            <tr>
+                                <th class="label-cell" style="width: 14%;">السيد</th>
+                                <td style="width: 19.3%;"><span t-field="doc.partner_id.name"/></td>
+                                <th class="label-cell" style="width: 14%;">شروط السداد</th>
+                                <td style="width: 19.3%;"><span t-field="doc.invoice_payment_term_id"/></td>
+                                <th class="label-cell" style="width: 14%;">التاريخ</th>
+                                <td style="width: 19.3%;"><span t-field="doc.invoice_date"/></td>
+                            </tr>
+                            <tr>
+                                <th class="label-cell">المندوب التجاري</th>
+                                <td><span t-field="doc.commercial_rep_id"/></td>
+                                <th class="label-cell">رقم الفاتورة</th>
+                                <td><span t-field="doc.name"/></td>
+                                <th class="label-cell">المندوب العلمي</th>
+                                <td>
+                                    <t t-if="'x_studio_related_field_56v_1j9ka90tr' in doc._fields">
+                                        <span t-field="doc.x_studio_related_field_56v_1j9ka90tr"/>
+                                    </t>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- Geo info: borderless, widths per docx -->
+                        <table class="info-table">
+                            <tr>
+                                <th class="label-cell" style="width: 13.5%;">المحافظة</th>
+                                <td style="width: 22.3%;"><span t-field="doc.partner_id.state_id.name"/></td>
+                                <th class="label-cell" style="width: 6.7%;">الناحية</th>
+                                <td style="width: 27.1%;"><span t-field="doc.partner_id.city"/></td>
+                                <th class="label-cell" style="width: 8.3%;">المنطقة</th>
+                                <td style="width: 22.2%;"><span t-field="doc.partner_id.area"/></td>
+                            </tr>
+                        </table>
+
+                        <div class="spacer-md"/>
+
+                        <!-- Line items: orange header, light gray borders -->
+                        <table class="plain items">
+                            <thead>
+                                <tr>
+                                    <th style="width: 5.1%;">No.</th>
+                                    <th style="width: 15.5%;">Item</th>
+                                    <th style="width: 9.7%;">Qty.</th>
+                                    <th style="width: 9.7%;">Free</th>
+                                    <th style="width: 9.7%;">Price</th>
+                                    <th style="width: 9.7%;">Discount</th>
+                                    <th style="width: 9.7%;">Total Price</th>
+                                    <th style="width: 9.7%;">Batch No.</th>
+                                    <th style="width: 9.7%;">Exp.</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-set="related_sos" t-value="doc.invoice_line_ids.sale_line_ids.order_id"/>
+                                <t t-if="related_sos">
+                                    <t t-set="product_lines" t-value="related_sos.order_line.filtered(lambda l: not l.is_downpayment and not l.display_type and l.product_id)"/>
+                                    <t t-set="is_so_lines" t-value="True"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-set="product_lines" t-value="doc.invoice_line_ids.filtered(lambda l: l.display_type == 'product')"/>
+                                    <t t-set="is_so_lines" t-value="False"/>
+                                </t>
+                                <t t-foreach="product_lines" t-as="line">
+                                    <t t-set="lots" t-value="line._get_delivered_lot_info()"/>
+                                    <tr style="min-height: 28px">
+                                        <td t-esc="line_index + 1"/>
+                                        <td class="item-name"><span t-field="line.name"/></td>
+                                        <td>
+                                            <span t-esc="line.product_uom_qty if is_so_lines else line.quantity"/>
+                                        </td>
+                                        <td>
+                                            <t t-if="is_so_lines and line.free_qty"><span t-esc="line.free_qty"/></t>
+                                        </td>
+                                        <td><span t-esc="'{:,.2f}'.format(line.price_unit or 0.0)"/></td>
+                                        <td>
+                                            <t t-if="line.discount"><span t-esc="'{:.2f}%'.format(line.discount)"/></t>
+                                        </td>
+                                        <td>
+                                            <span t-field="line.price_subtotal"
+                                                  t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+                                        </td>
+                                        <td><span t-esc="', '.join(l['batch'] for l in lots if l['batch'])"/></td>
+                                        <td><span t-esc="', '.join(l['expiration_date'] for l in lots if l['expiration_date'])"/></td>
+                                    </tr>
+                                </t>
+                                <!-- Fill empty rows to match docx's 13-row grid (pushes content toward page bottom) -->
+                                <t t-set="empty_rows" t-value="13 - len(product_lines)"/>
+                                <t t-foreach="range(0, empty_rows if empty_rows > 0 else 0)" t-as="i">
+                                    <tr class="empty-row">
+                                        <td/><td/><td/><td/><td/><td/><td/><td/><td/>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+
+                        <div class="spacer-md"/>
+
+                        <!-- Totals (right) + Notes (left) in one 4-column table for consistent borders -->
+                        <t t-set="gross" t-value="sum((l.product_uom_qty if is_so_lines else l.quantity) * l.price_unit for l in product_lines)"/>
+                        <t t-set="discount_amount" t-value="gross - doc.amount_untaxed"/>
+                        <table class="plain bottom-table">
+                            <colgroup>
+                                <col style="width: 14%;"/>
+                                <col style="width: 21%;"/>
+                                <col style="width: 14%;"/>
+                                <col style="width: 51%;"/>
+                            </colgroup>
+                            <tr>
+                                <th class="label-cell">المجموع</th>
+                                <td style="text-align: center;">
+                                    <span t-esc="gross"
+                                          t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+                                </td>
+                                <th class="label-cell">ملاحظة</th>
+                                <td>
+                                    <span t-field="doc.narration"/>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th class="label-cell">الخصم</th>
+                                <td style="text-align: center;">
+                                    <span t-esc="discount_amount"
+                                          t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+                                </td>
+                                <th class="label-cell" rowspan="2">منظم الفاتورة</th>
+                                <td rowspan="2">
+                                    <span t-field="doc.invoice_user_id.name"/>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th class="label-cell">المجموع بعد الخصم</th>
+                                <td style="text-align: center;">
+                                    <span t-field="doc.amount_total"
+                                          t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+                                </td>
+                            </tr>
+                        </table>
+
+                    </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>

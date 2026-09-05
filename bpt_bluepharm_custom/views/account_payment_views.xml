@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Your existing Form View Record goes here -->
+
+    <!-- New Search View Inheritance -->
+    <record id="view_account_payment_search_inherit_mandoub" model="ir.ui.view">
+        <field name="name">account.payment.search.inherit.mandoub</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            
+            <!-- 1. Add to the standard text search fields -->
+            <!-- Positioning it after the partner_id (Customer/Vendor) field -->
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="mandoub_employee_id" />
+            </xpath>
+
+        </field>
+    </record>
+</odoo>

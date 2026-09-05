@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_inherit_brokers" model="ir.ui.view">
+        <field name="name">sale.order.form.inherit.brokers</field>
+        <field name="model">sale.order</field>
+        <!-- The standard external ID for the Sales Order form view -->
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            
+            <!-- Locate the customer (partner_id) field -->
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="commercial_broker"/>
+                <field name="science_broker"/>
+            </xpath>
+            
+        </field>
+    </record>
+</odoo>

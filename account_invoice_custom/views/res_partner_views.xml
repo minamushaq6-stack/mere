@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_partner_form_inherit_area" model="ir.ui.view">
+        <field name="name">res.partner.form.inherit.area</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='city']" position="attributes">
+                <attribute name="placeholder">الناحية</attribute>
+            </xpath>
+            <xpath expr="//field[@name='city']" position="after">
+                <field name="area" placeholder="المنطقة" class="o_address_city"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

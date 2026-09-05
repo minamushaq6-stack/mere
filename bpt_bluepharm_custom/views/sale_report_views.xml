@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1. Add to the List (Tree) View -->
+    <record id="view_order_product_tree_inherit_brokers" model="ir.ui.view">
+        <field name="name">sale.report.tree.inherit.brokers</field>
+        <field name="model">sale.report</field>
+        <!-- CORRECTED EXTERNAL ID -->
+        <field name="inherit_id" ref="sale.sale_report_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="commercial_broker" optional="show"/>
+                <field name="science_broker" optional="show"/>
+                <field name="bpt_warehouse_id"/>
+
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 2. Add to the Search View (For Filtering and Grouping) -->
+    <record id="view_order_product_search_inherit_brokers" model="ir.ui.view">
+        <field name="name">sale.report.search.inherit.brokers</field>
+        <field name="model">sale.report</field>
+        <!-- The search view ID was already correct -->
+        <field name="inherit_id" ref="sale.view_order_product_search"/>
+        <field name="arch" type="xml">
+            
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="commercial_broker"/>
+                <field name="science_broker"/>
+                <field name="bpt_warehouse_id"/>
+            </xpath>
+            
+            <xpath expr="//filter[@name='Customer']" position="after">
+                <filter string="المندوب التجاري" name="group_by_commercial_broker" context="{'group_by':'commercial_broker'}"/>
+                <filter string="المندوب العلمي" name="group_by_science_broker" context="{'group_by':'science_broker'}"/>
+            </xpath>
+            
+        </field>
+    </record>
+</odoo>

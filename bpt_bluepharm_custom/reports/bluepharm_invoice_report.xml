@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="action_report_bluepharm_invoice" model="ir.actions.report">
+        <field name="name">طباعة فاتورة تصميم بلوفارم</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bpt_bluepharm_custom.report_bluepharm_invoice_template</field>
+        <field name="report_file">bpt_bluepharm_custom.report_bluepharm_invoice_template</field>
+        <field name="print_report_name">'Invoice - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="account.model_account_move"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="bpt_bluepharm_custom.paperformat_a4_edge_to_edge"/>
+    </record>
+
+    <template id="report_bluepharm_invoice_document">
+        <div class="article" t-att-data-oe-model="o and o._name" t-att-data-oe-id="o and o.id" t-att-data-oe-lang="o and o.env.context.get('lang')">
+            
+            <img src="/bpt_bluepharm_custom/static/src/img/bluepharm_background.jpg" 
+                style="position: fixed; top: -2mm; left: -2mm; width: 250mm; height: 350mm; z-index: -1; margin: 0; padding: 0;" 
+                alt="Background"/>
+
+            <t t-set="sale_orders" t-value="o.invoice_line_ids.mapped('sale_line_ids.order_id')"/>
+                <t t-set="sale_order" t-value="sale_orders and sale_orders[0] or False"/>
+
+            <div class="page" dir="rtl" style="font-family: 'Arial', sans-serif; font-size: 14px; position: relative; z-index: 1; padding: 15mm 5mm; padding-top: 220px;">
+                <div class="row mb-3">
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">الزبون:</strong> 
+                        <strong t-field="o.partner_id.name"/>
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">نوع الفاتورة:</strong> 
+                        <strong t-if="o.move_type == 'out_invoice'">فاتورة مبيعات</strong>
+                        <strong t-if="o.move_type == 'out_refund'">إشعار دائن (مردود)</strong>
+                    </div>
+
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">رقم الفاتورة:</strong> 
+                        <span t-field="o.name"/>
+                    </div>
+                    <div class="col-3">
+                        <strong style="color: #0b4e8a;">التاريخ:</strong> 
+                        <span t-field="o.invoice_date" t-options='{"widget": "date", "format": "yyyy-MM-dd"}'/>
+                    </div>
+                </div>
+
+                <table style="width: 100%; margin-bottom: 1rem; white-space: nowrap; border: none;">
+                    <tr>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المندوب التجاري:</strong> 
+                            <span t-if="o.commercial_broker" t-field="o.commercial_broker"/>
+                            <span t-elif="sale_order and sale_order.commercial_broker" t-field="sale_order.commercial_broker"/>
+                            <span t-else=""/>
+                        </td>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المندوب العلمي:</strong> 
+                            <span t-if="o.science_broker" t-field="o.science_broker"/>
+                            <span t-elif="sale_order and sale_order.science_broker" t-field="sale_order.science_broker"/>
+                            <span t-else="">-</span> 
+                        </td>
+                        <td style="padding-left: 15px;">
+                            <strong style="color: #0b4e8a;">المحافظة:</strong> 
+                            <span t-field="o.partner_id.city"/>
+                        </td>
+                        <td>
+                            <strong style="color: #0b4e8a;">المنطقة:</strong> 
+                            <span t-field="o.partner_id.street"/>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="table table-sm table-bordered text-center mt-3" style="border: 2px solid #0b4e8a; width: 100%; font-size: 13px;">
+                    <thead style="background-color: #a4ccef; color: white; display: table-header-group;">
+                        <tr>
+                            <th class="align-middle"><strong>ت<br/>No.</strong></th>
+                            <th class="align-middle text-start" style="width: 35%;"><strong>المادة<br/>Item</strong></th>
+                            <th class="align-middle"><strong>الكمية<br/>Qty</strong></th>
+                            <th class="align-middle"><strong>بونص<br/>Free</strong></th>
+                            <th class="align-middle"><strong>السعر<br/>Price</strong></th>
+                            <th class="align-middle"><strong>الخصم<br/>Discount</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>السعر بعد الخصم<br/>Price After</strong></th>
+                            <th class="align-middle"><strong>المبلغ<br/>Amount</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>رقم الوجبة<br/>Batch No.</strong></th>
+                            <th class="align-middle" style="width: 15%;"><strong>النفاذ<br/>Exp.</strong></th>
+                            <th class="align-middle"><strong>الشركة<br/>Company</strong></th>
+                        </tr>
+                    </thead>
+                    <tbody style="border: 2px solid #0b4e8a;">
+                        <t t-set="line_count" t-value="0"/>
+                        <t t-foreach="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
+                            <t t-set="line_count" t-value="line_count + 1"/>
+                            <tr>
+                                <td><span t-esc="line_count"/></td>
+                                <td class="text-start">
+                                    <span t-field="line.product_id.name"/>
+                                </td>
+                                <td><span t-esc="int(line.quantity)"/></td>
+                                <td><span t-field="line.bonus_qty"/></td> 
+                                <td><span t-field="line.price_unit" t-options='{"widget": "float", "precision": 2}'/></td>
+                                <td><span t-field="line.discount"/>%</td>
+                                <td>
+                                    <t t-set="price_after_disc" t-value="line.price_unit * (1 - (line.discount or 0.0) / 100.0)"/>
+                                    <span t-esc="price_after_disc" t-options='{"widget": "float", "precision": 2}'/>
+                                </td>
+                                <td><span t-field="line.price_subtotal" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/></td>
+                                <td>
+                                    <t t-if="line.selected_lot_id">
+                                        <span t-field="line.selected_lot_id"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span t-field="line.selected_lot_number"/>
+                                    </t>
+                                    -
+                                </td>
+                                <td><span t-field="line.selected_lot_expiration_date" t-options='{"widget": "date", "format": "yyyy-MM-dd"}'/>-</td> 
+                                <td>    <span
+                                        t-if="line.move_id.move_type in ('in_invoice', 'in_refund') and line.product_id.seller_ids"
+                                        t-field="line.product_id.seller_ids[0].partner_id.name"
+                                    />
+                                    <span
+                                        t-elif="line.move_id.move_type in ('out_invoice', 'out_refund')"
+                                        t-field="line.move_id.company_id.name"
+                                    />
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <div class="row mt-4" style="page-break-inside: avoid;">
+                    
+                    <div class="col-5">
+                        <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المجموع</td>
+                                <td class="text-end"><span t-field="o.amount_untaxed"/></td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">الخصم</td>
+                                <td class="text-end">
+                                    <span t-esc="o.amount_untaxed - o.amount_total" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="background-color: #0b4e8a; color: white;">المجموع بعد الخصم</td>
+                                <td class="text-end text-success" style="background-color: #e6f9e6;">
+                                    <span t-field="o.amount_total"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="col-2"></div>
+
+                    <div class="col-5">
+                        <table class="table table-sm table-bordered" style="border: 2px solid #0b4e8a; font-weight: bold;">
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المدفوع</td>
+                                <td class="text-end">
+                                    <span t-esc="o.amount_total - o.amount_residual" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">المردود</td>
+                                <td class="text-end">
+                                    <span t-esc="o.amount_total if o.move_type in ['out_refund', 'in_refund'] else 0.0" 
+                                        t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td style="background-color: #f0f4f8; color: #0b4e8a;">الصافي للدفع</td>
+                                <td class="text-end text-danger" style="background-color: #fce8e8; font-size: 16px;">
+                                    <span t-field="o.amount_residual"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                </div>
+
+                <div class="row mt-3" style="page-break-inside: avoid;">
+                    <div class="col-12">
+                        <div style="border: 2px solid #0b4e8a; padding: 10px; border-radius: 8px; min-height: 80px; background-color: #fcfcfc;">
+                            <strong style="color: #0b4e8a;">ملاحظات:</strong>
+                            <p t-field="o.narration" style="margin-top: 5px; margin-bottom: 5px;"/>
+                            <p style="margin-top: 5px; margin-bottom: 0px; font-weight: bold; color: #0b4e8a;">
+                                شروط السداد: 45 يوماً
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </template>
+
+    <template id="report_bluepharm_invoice_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-set="lang" t-value="o.partner_id.lang"/>
+                <t t-call="bpt_bluepharm_custom.report_bluepharm_invoice_document" t-lang="lang"/>
+            </t>
+        </t>
+    </template>
+
+</odoo>
