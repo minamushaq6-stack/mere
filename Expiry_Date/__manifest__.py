@@ -1,6 +1,6 @@
 {
     "name": "Purchase Order Expiry Date",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "summary": "Adds an expiry date field to purchase orders and propagates it to stock operations",
     "category": "Purchase",
     "license": "LGPL-3",

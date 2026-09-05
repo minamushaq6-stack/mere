@@ -157,6 +157,11 @@ class TestPurchaseBonus(PurchaseTestCommon):
         usd.active = True
         iqd.active = True
         self.company.currency_id = iqd
+        self.company.account_discount_income_allocation_id = self.account_income
+        iqd.decimal_places = 0
+        self.assertEqual(iqd.decimal_places, 0)
+        iqd._compute_decimal_places()
+        self.assertEqual(iqd.decimal_places, 3)
         self.env["res.currency.rate"].search([
             ("company_id", "=", self.company.id),
             ("currency_id", "=", usd.id),
@@ -203,6 +208,24 @@ class TestPurchaseBonus(PurchaseTestCommon):
         bill.invoice_date = fields.Date.today()
         self._log_move_lines(bill)
         self.assertEqual(bill.amount_total, 242927.15)
+        bonus_line = bill.invoice_line_ids.filtered(
+            lambda line: line.purchase_line_id.batch_ref == "H00226536"
+        ).ensure_one()
+        payable = bill.line_ids.filtered(
+            lambda line: line.account_id.account_type == "liability_payable"
+        ).ensure_one()
+        self.assertEqual(bonus_line.quantity, 5700.0)
+        self.assertEqual(bonus_line.price_subtotal, 11400.0)
+        self.assertEqual(bonus_line.debit, 15048000.0)
+        self.assertEqual(bonus_line.amount_currency, 11400.0)
+        self.assertAlmostEqual(payable.credit, 320663832.72, places=3)
+        self.assertEqual(payable.amount_currency, -242927.15)
+        self.assertAlmostEqual(
+            sum(bill.line_ids.mapped("debit")), 437301184.32, places=3
+        )
+        self.assertAlmostEqual(
+            sum(bill.line_ids.mapped("credit")), 437301184.32, places=3
+        )
         self._assert_move_balanced(bill)
         bill.action_post()
         self._assert_move_balanced(bill)
